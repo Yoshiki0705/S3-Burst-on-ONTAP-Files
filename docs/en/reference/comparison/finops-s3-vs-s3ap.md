@@ -2738,11 +2738,13 @@ Since 2026-11, server-side copy (`CopyObject` / `UploadPartCopy`) joins S3 Acces
 | B | An S3 general purpose bucket | S3 `PutObject` | S3 Files |
 | C | Same as A | Same as A | The working set is copied to a bucket with `CopyObject` each month and read through S3 Files |
 
+A is Single-AZ (no standby) and B's S3 Standard stores data across multiple AZs, so this comparison does not equalize availability or durability. Multi-AZ FSx for ONTAP is not calculated.
+
 Assumptions added to the common baseline:
 
 - A and C: capacity pool write requests counted as the write volume x the capacity pool share (30%) in 4 MiB units, x $0.0047 / 1,000
 - B and C: bucket versioning on, with a rule that expires old versions after 1 day
-- C: the copied share is the working-set ratio (5% for P1, 50% for P6, 10% otherwise). All S3 Files reads hit the copied working set. A's NFS read line items are kept (removing them lowers P4 / 64 KiB by $37 a month)
+- C: the copied share is the working-set ratio (5% for P1, 50% for P6, 10% otherwise). All S3 Files reads hit the copied working set. A's capacity pool read request line item (the reads by NFS and SMB clients) is kept (removing it lowers P4 / 64 KiB by $37 a month)
 - C: COPY at the destination bucket counted at $0.0047 / 1,000. The source access point side assumed to be in the same class as GET ($0.000029 / 1,000), plus capacity pool reads at the source. The actual class charged on the source side is not checked
 - No pattern includes the EC2 clients, same-AZ transfer, the initial full load, backups, snapshots or tax
 
@@ -2760,6 +2762,12 @@ Assumptions added to the common baseline:
 | P8 / 4 MiB | $1,794 | $555 | $1,850 | $64,597 | $19,994 | $66,608 |
 
 Without the added assumptions, A and B match the ten cells of the 2026-10-16 post that used the common baseline ([speed and monthly cost of S3 Files](https://dev.to/aws-builders/i-measured-the-speed-and-monthly-cost-of-amazon-s3-files-which-lets-you-use-s3-as-files-and-how-1970)) to the cent. For P5, P6 and P8, which have writes, A is $0.4 to $7.4 a month higher and B $0.9 to $17.1 higher.
+
+The values at which the order flips, and the monthly cost when one assumption moves. All of them depend on placeholder assumptions (the settings of cells P1, P6 and P8, `efficiency_ssd`, `pool_fraction`, `active_fraction`) and none is a measurement.
+
+- SSD data reduction above which A costs less than B (4 MiB): above 87.8% for P4 and above 86.5% for P6 (baseline 40%, pool tier efficiency 0.5x). P6 is lower than the 0.869 given above, which I think comes from the two added line items (capacity pool write requests, B old versions) entering the subtotal; I have not confirmed this by decomposing the line items
+- Keeping B's old versions 30 days instead of 1 day raises B for P6 / 4 MiB from $561 to $1,056 (A stays $1,795)
+- Share of S3 Files high-performance storage that is active, below which B costs less than A (64 KiB): 16.7% or less for P1, 5.9% or less for P4, 4.5% or less for P5 (baseline 100%)
 
 The one-month breakdown for P4 (USD). The kinds are capacity (storage), performance (throughput capacity) and API (requests and S3 Files reads and writes).
 
