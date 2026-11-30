@@ -698,7 +698,10 @@ TRANSLATIONS.update(
         "CloudWatch の操作数は 1 環境で測った"
         "(4 MiB のオブジェクトで 1 個あたり 34.67〜36.73 回。"
         "[測定記録](../../verification/fsx-ontap-cpool-read-operations-measured.md))。"
-        "請求の件数との対応は未確認で、モデルは capacity pool から読む GET 1 回につき 1 件として算入している。"
+        "請求の件数との突き合わせは 1 環境で行った。基準値を除いた増分は、書き込みで CloudWatch と一致し、読み取りで約 3% の差だった"
+        "([突き合わせ](../../verification/fsx-ontap-cpool-read-operations-measured.md#請求されるリクエスト数との突き合わせ))。"
+        "請求には、CloudWatch のボリューム別の操作数に現れない基準値もある。第 1 世代 Single-AZ（ap-northeast-1）では 1 ファイルシステム 1 日あたり約 5,650 件で、観測した単価では 1 か月に約 $0.06 になる。モデルはこの基準値を算入していない。"
+        "GET 1 回あたりの請求件数は未確認で、モデルは capacity pool から読む GET 1 回につき 1 件として算入している。"
         "この 4 つを同じ数として扱わない。": "Each cell derives four quantities separately: the **stored object count** (stored bytes / size), "
         "the **objects written per month** (write volume / size, matching the S3 PUT and NFS write operations), "
         "the **reads per month** (read volume / size, matching the S3 GET and NFS read operations), "
@@ -706,7 +709,8 @@ TRANSLATIONS.update(
         "That last one is a count of FabricPool 4 MiB-unit read operations, and the billed number per GET is left **UNCONFIRMED**. "
         "The CloudWatch operation count was measured in one environment "
         "(34.67 to 36.73 per object for 4 MiB objects; [measurement record](../../../ja/verification/fsx-ontap-cpool-read-operations-measured.md) (Japanese)). "
-        "Its relation to billed requests is unconfirmed, and the model counts one request for each GET served from the capacity pool. "
+        "Its relation to billed requests was checked in one environment: net of the baseline, the billed increase matched CloudWatch for writes and was about 3% higher for reads ([reconciliation](../../../ja/verification/fsx-ontap-cpool-read-operations-measured.md) (Japanese)). "
+        "The bill also carries a baseline that the volume-level CloudWatch count does not show: about 5,650 requests per file system per day on first-generation Single-AZ (ap-northeast-1), which is about $0.06 per file system per month at the observed rate. The model does not include it. The billed count per GET is unconfirmed, and the model counts one request for each GET served from the capacity pool. "
         "These four are not treated as the same number.",
         "項目": "Item",
         "リージョン": "Region",
@@ -722,7 +726,7 @@ TRANSLATIONS.update(
         "#### パターン {pattern} — オブジェクト {size}": "#### Pattern {pattern} — {size} objects",
         "導出量": "Derived quantity",
         "capacity pool 課金リクエスト数": "Capacity-pool billed request count",
-        "未確認 (CloudWatch の操作数は測定済み、請求との対応が未確認)": "unconfirmed (the CloudWatch operation count is measured; its relation to billed requests is not)",
+        "未確認 (GET 1 回あたりの請求件数が未確認。請求の増分と CloudWatch の操作数は 1 環境で突き合わせ済み)": "unconfirmed (the billed count per GET is unconfirmed; the billed increase and the CloudWatch operation count were reconciled in one environment)",
         "**主要費目小計 / major-line-item subtotal**": "**major-line-item subtotal**",
         # --- working-set patterns P1-P8 ------------------------------------------------------------
         "ここまでのユースケース別の試算は、ワークロードごとに前提が違う。"
@@ -880,7 +884,8 @@ TRANSLATIONS.update(
         "Of the values in {repo_assumed}, those marked as repository assumptions in the table are assumptions of this repository, not measurements. "
         "{unsourced} have neither a source nor a repository assumption behind them.",
         "両方式とも、下の内訳は**主要費目小計**であって月額総額ではない。"
-        "capacity pool の請求リクエスト数が未確認であること (CloudWatch の操作数は測ったが、請求の件数との対応は未確認)、"
+        "capacity pool の請求リクエスト数が GET 1 回あたりでは未確認であること (請求の増分と CloudWatch の操作数の対応は"
+        "[1 環境で突き合わせた](../../verification/fsx-ontap-cpool-read-operations-measured.md#請求されるリクエスト数との突き合わせ)。基準値は約 $0.06 / ファイルシステム / 月で、算入していない)、"
         "および S3 のバージョニング非現行版・バックアップ・通信費を算入していないことによる。"
         "S3 Files の内訳は、4 KiB × 操作のメタデータ課金を取り込み側と読み取り側の別行で示し、"
         "どちらも小計に算入している。"
@@ -912,7 +917,7 @@ TRANSLATIONS.update(
         "どちらも測っていない。"
         "セルごとの除いた小計は、`python3 tools/finops_model.py --baseline-json` の "
         "`subtotal_excluding_metadata_usd` で読める。": "For both methods, each breakdown below is a **major-line-item subtotal**, not a monthly total. "
-        "The capacity-pool billed request count is unconfirmed (the CloudWatch operation count was measured, but its relation to billed requests is not), and S3 noncurrent versioning, backup and transfer are not counted. "
+        "The capacity-pool billed request count per GET is unconfirmed (the billed increase and the CloudWatch operation count were [reconciled in one environment](../../../ja/verification/fsx-ontap-cpool-read-operations-measured.md) (Japanese); the baseline, about $0.06 per file system per month, is not counted), and S3 noncurrent versioning, backup and transfer are not counted. "
         "The S3 Files breakdown shows the 4 KiB-per-operation metadata charges as separate import-side and read-side lines, and counts both in the subtotal. "
         "Of the metadata lines (4 KiB per operation), the read side was observed in the billed quantity for reads of 4 MiB objects "
         "([reconciliation of billed quantities](../../../ja/verification/s3files-billing-reconciled.md) (Japanese); 1 MiB I/O and 4 MiB I/O, m5.large, one environment). "
