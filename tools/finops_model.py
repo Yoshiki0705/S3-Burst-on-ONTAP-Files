@@ -3756,7 +3756,9 @@ def _baseline_cell_rows(cell: BaselineCell) -> list[list[str]]:
         [t("8. リテンション"), retention],
         [
             t("capacity pool 課金リクエスト数"),
-            t("未確認 (CloudWatch の操作数は測定済み、請求との対応が未確認)"),
+            t(
+                "未確認 (GET 1 回あたりの請求件数が未確認。請求の増分と CloudWatch の操作数は 1 環境で突き合わせ済み)"
+            ),
         ],
         [t("平均所要スループット"), f"{cell.required_mbps:,.1f} MB/s"],
     ]
@@ -3888,7 +3890,10 @@ def render_baseline_grid() -> list[str]:
             "CloudWatch の操作数は 1 環境で測った"
             "(4 MiB のオブジェクトで 1 個あたり 34.67〜36.73 回。"
             "[測定記録](../../verification/fsx-ontap-cpool-read-operations-measured.md))。"
-            "請求の件数との対応は未確認で、モデルは capacity pool から読む GET 1 回につき 1 件として算入している。"
+            "請求の件数との突き合わせは 1 環境で行った。基準値を除いた増分は、書き込みで CloudWatch と一致し、読み取りで約 3% の差だった"
+            "([突き合わせ](../../verification/fsx-ontap-cpool-read-operations-measured.md#請求されるリクエスト数との突き合わせ))。"
+            "請求には、CloudWatch のボリューム別の操作数に現れない基準値もある。第 1 世代 Single-AZ（ap-northeast-1）では 1 ファイルシステム 1 日あたり約 5,650 件で、観測した単価では 1 か月に約 $0.06 になる。モデルはこの基準値を算入していない。"
+            "GET 1 回あたりの請求件数は未確認で、モデルは capacity pool から読む GET 1 回につき 1 件として算入している。"
             "この 4 つを同じ数として扱わない。"
         ),
         "",
@@ -4025,7 +4030,8 @@ def render_baseline_grid() -> list[str]:
         "",
         t(
             "両方式とも、下の内訳は**主要費目小計**であって月額総額ではない。"
-            "capacity pool の請求リクエスト数が未確認であること (CloudWatch の操作数は測ったが、請求の件数との対応は未確認)、"
+            "capacity pool の請求リクエスト数が GET 1 回あたりでは未確認であること (請求の増分と CloudWatch の操作数の対応は"
+            "[1 環境で突き合わせた](../../verification/fsx-ontap-cpool-read-operations-measured.md#請求されるリクエスト数との突き合わせ)。基準値は約 $0.06 / ファイルシステム / 月で、算入していない)、"
             "および S3 のバージョニング非現行版・バックアップ・通信費を算入していないことによる。"
             "S3 Files の内訳は、4 KiB × 操作のメタデータ課金を取り込み側と読み取り側の別行で示し、"
             "どちらも小計に算入している。"
