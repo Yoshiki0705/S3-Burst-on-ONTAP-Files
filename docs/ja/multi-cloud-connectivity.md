@@ -77,7 +77,7 @@ flowchart LR
 あり、そこから private 接続で右の 3 つのクラウド（Google Cloud VPC + Google Cloud NetApp
 Volumes、OCI VCN + OCI File Storage、Azure VNet + Azure NetApp Files）へ矢印が伸びる。Google
 Cloud と OCI は AWS Direct Connect または AWS Interconnect – multicloud（いずれも GA）、Azure は
-同じ経路が Preview（2026-08 時点）か、AWS Direct Connect を相互接続プロバイダのファブリック経由で
+同じ経路が GA（2026-12 時点）か、AWS Direct Connect を相互接続プロバイダのファブリック経由で
 Azure ExpressRoute につなぐパートナー経由（2 パートナー経由）のいずれか。矢印は各クラウドの
 VPC/VNet/VCN で止まり、その先（他クラウドのファイルストレージを Origin として FSx for ONTAP を
 Cache にする構成）はこの図の対象外と注記されている](../_assets/images/s3burst-cross-cloud-connectivity.svg)
@@ -86,14 +86,14 @@ Cache にする構成）はこの図の対象外と注記されている](../_as
 
 | クラウド | ストレージ | 自クラウド側 | 現在取れる分類 | 接続サービス |
 |---|---|---|---|---|
-| Google Cloud | Google Cloud NetApp Volumes | Google Cloud VPC | 1 管理サービス（GA） | AWS Interconnect – multicloud（GA、8 ペア）または Partner Cross-Cloud Interconnect for AWS |
+| Google Cloud | Google Cloud NetApp Volumes | Google Cloud VPC | 1 管理サービス（GA） | AWS Interconnect – multicloud（GA、9 ペア）または Partner Cross-Cloud Interconnect for AWS |
 | OCI | OCI File Storage | OCI VCN | 1 管理サービス（GA） | AWS Interconnect – multicloud（GA、1 ペア）または Oracle Interconnect for AWS |
-| Azure | Azure NetApp Files | Azure VNet | 1 管理サービス（**Preview**）または 2 パートナー経由 | AWS Interconnect – multicloud（Preview、4 ペア）と Azure Multicloud Interconnect、または ExpressRoute と Direct Connect を相互接続プロバイダのファブリックで結ぶ |
+| Azure | Azure NetApp Files | Azure VNet | 1 管理サービス（GA）または 2 パートナー経由 | AWS Interconnect – multicloud（GA、3 ペア）と Azure Multicloud Interconnect、または ExpressRoute と Direct Connect を相互接続プロバイダのファブリックで結ぶ |
 
 **表の「現在取れる分類」は、そのクラウドで分類 1 が使えるかどうかを示すものである。**
-3 クラウドとも分類 2 で作ることはできる。**Azure だけライフサイクルが Preview であり、
-GA の 2 つと同じ扱いにしない。** Preview の対応ペアと機能は変更されうるため、
-本番の設計を Preview の挙動に依存させる場合はそれが前提になる。
+3 クラウドとも分類 2 で作ることはできる。ペア数は 9 / 3 / 1 と違い、
+**同じ GA でも使えるリージョンの範囲は揃っていない。** Azure の GA は AWS 側の告知で確認したもので、
+Microsoft 側の一次情報は未確認である（[Azure の節](#azure-multicloud-interconnect-の出典の弱さ)）。
 
 図中のアイコンについて。Azure NetApp Files は Microsoft の
 [Azure architecture icons](https://learn.microsoft.com/ja-jp/azure/architecture/icons/)を使い、
@@ -128,8 +128,8 @@ Transit Gateway では届かず Cloud WAN が必要になる。
 
 AWS が公開している対応ペアは次のとおりである
 （[Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)、
-2026-09-02 取得）。**ここに無いペアは、この管理サービスでは作れない。**
-右列は CSP ごとのライフサイクルで、**Preview の行を GA の行と同じ扱いにしない。**
+2026-12-06 取得）。**ここに無いペアは、この管理サービスでは作れない。**
+右列は CSP ごとのライフサイクルで、**Preview の行が加わった場合も GA の行と同じ扱いにしない。**
 
 | AWS リージョン | 相手側 CSP とリージョン | ライフサイクル |
 |---|---|---|
@@ -139,26 +139,29 @@ AWS が公開している対応ペアは次のとおりである
 | eu-west-2（ロンドン） | Google Cloud europe-west2（ロンドン） | GA |
 | eu-central-1（フランクフルト） | Google Cloud europe-west3（フランクフルト） | GA |
 | eu-north-1（ストックホルム） | Google Cloud europe-north2（ストックホルム） | GA |
+| ap-northeast-1（東京） | Google Cloud asia-northeast1（東京） | GA |
 | ap-southeast-1（シンガポール） | Google Cloud asia-southeast1（シンガポール） | GA |
 | ap-southeast-2（シドニー） | Google Cloud australia-southeast1（シドニー） | GA |
-| us-east-1（バージニア北部） | Azure eastus（米国東部） | Preview |
-| us-west-1（北カリフォルニア） | Azure westus（米国西部） | Preview |
-| eu-central-1（フランクフルト） | Azure germanywestcentral（ドイツ中西部） | Preview |
-| ap-southeast-2（シドニー） | Azure australiaeast（オーストラリア東部） | Preview |
+| us-east-1（バージニア北部） | Azure eastus（米国東部） | GA |
+| eu-central-1（フランクフルト） | Azure germanywestcentral（ドイツ中西部） | GA |
+| ap-southeast-2（シドニー） | Azure australiaeast（オーストラリア東部） | GA |
 | us-east-1（バージニア北部） | OCI us-ashburn-1（アッシュバーン） | GA |
 
 **この表は人手で維持しない。** `make interconnect-regions` が上記ページを取得して日本語版・英語版の
 両方の表と突き合わせ、食い違いがあれば失敗する。取得できなかった場合は「差分なし」ではなく
 **取得できなかったこととして失敗する**（[検査ツール側の規約](../agent/policy-in-code.md)）。
 
-**`ap-northeast-1`（東京）と `ap-northeast-3`（大阪）は、どの CSP のペアにも含まれていない。**
-日本を起点にする場合の現状は[日本リージョンの現状](#日本リージョンの現状)にまとめた。
+**`ap-northeast-1`（東京）は Google Cloud の asia-northeast1（東京）とのペアに含まれる。
+`ap-northeast-3`（大阪）はどの CSP のペアにも含まれていない。** 日本を起点にする場合の現状は
+[日本リージョンの現状](#日本リージョンの現状)にまとめた。
 
 ### 同名の別サービス — AWS Interconnect – last mile
 
 同じユーザーガイドに `AWS Interconnect – last mile` がある。**これは CSP 間を結ぶものではなく、
-事業者回線を AWS に引くサービスである。** Lumen との提供で、us-east-1 のニュージャージー拠点から
-任意の AWS リージョンへ、または米国本土内から Lumen のファブリック経由で接続する
+事業者回線を AWS に引くサービスである。** 2026-12-06 時点の同ページには事業者として Lumen、AT&T、
+Megaport、Equinix が挙がり、GA と preview が混在する。リージョンは米国のみである。Lumen との
+提供では、us-east-1 のニュージャージー拠点から任意の AWS リージョンへ、または米国本土内から
+Lumen のファブリック経由で接続する
 （[Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)）。
 配布側が拠点にあるこの構成では経路の一部になりうるが、**上の 3 分類は cloud-to-cloud の作り方の
 分類であり、軸が違うので分類の表には入れない。** 段階はドキュメント記載で、当リポジトリは
@@ -182,7 +185,7 @@ Google Cloud との間には**管理サービスが 2 つある**。AWS 側か�
 
 #### AWS 側 — AWS Interconnect – multicloud
 
-上記のとおり GA で、Google Cloud は最初の対応 CSP である。対応ペアは 8 組。
+上記のとおり GA で、Google Cloud は最初の対応 CSP である。対応ペアは 9 組。
 
 #### Google 側 — Partner Cross-Cloud Interconnect for AWS
 
@@ -217,7 +220,7 @@ flowchart LR
 | 区間 | 機構 | 段階 |
 |---|---|---|
 | Google Cloud NetApp Volumes ↔ Google Cloud VPC | GCNV のマウント経路 | Google Cloud / NetApp のドキュメント記載 |
-| Google Cloud VPC ↔ AWS VPC | AWS Interconnect – multicloud または Partner Cross-Cloud Interconnect for AWS | **GA**。対応ペアは 8 組で日本を含まない |
+| Google Cloud VPC ↔ AWS VPC | AWS Interconnect – multicloud または Partner Cross-Cloud Interconnect for AWS | **GA**。対応ペアは 9 組で、東京（ap-northeast-1）を含み大阪を含まない |
 | AWS VPC ↔ FSx for ONTAP | 同一リージョン・同一アカウントのボリュームと S3 Access Point | [検証済み](verification-status.md) |
 | Google Cloud NetApp Volumes → FSx for ONTAP を Cache とする FlexCache | — | **未確認**。上の破線 |
 
@@ -236,26 +239,28 @@ FlexCache の対応構成に載っていることは別である。
 
 ### 接続の選択肢
 
-**Azure は 2026-08 に AWS Interconnect – multicloud の対応 CSP に加わり、Preview になった**
+**Azure は 2026-08 に AWS Interconnect – multicloud の対応 CSP に Preview として加わり、
+2026-11 に GA になった**
 （[preview 告知](https://aws.amazon.com/about-aws/whats-new/2026/08/aws-announces-AWS-interconnect-multicloud-microsoft-azure-preview/)、
-[製品ページ](https://aws.amazon.com/interconnect/multicloud/)の表記は "Microsoft Azure (Preview)"）。
+[GA 告知](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-announces-AWS-interconnect-multicloud-azure-ga/)、
+[製品ページ](https://aws.amazon.com/interconnect/multicloud/)）。
 Google Cloud と OCI と同じく、**Azure 側にも対になる管理サービスがある。**
 
 | 分類 | 選択肢 | 状況 |
 |---|---|---|
-| 1 管理サービス | AWS Interconnect – multicloud | **Preview**。対応する AWS リージョンは us-east-1、us-west-1、eu-central-1、ap-southeast-2 の 4 つで、[対応リージョンのペア](#対応リージョンのペア)にある。コンソール・CLI・API のいずれからも作成できる |
+| 1 管理サービス | AWS Interconnect – multicloud | **GA**。対応する AWS リージョンは us-east-1、eu-central-1、ap-southeast-2 の 3 つで、[対応リージョンのペア](#対応リージョンのペア)にある。Preview 期間にあった us-west-1 の Azure は、2026-12-06 の一覧には無い。コンソール・CLI・API のいずれからも作成できる |
 | 1 管理サービス | Azure Multicloud Interconnect | Azure 側から作る対向のサービス。**出典が Microsoft のブログのみで、Microsoft Learn のリファレンスには未記載**（下記） |
 | 2 パートナー経由 | ExpressRoute と Direct Connect を相互接続プロバイダのファブリックで結ぶ | 各サービスはドキュメント記載。**この組み合わせを当リポジトリは実測していない**。可否は[ロケーションの重なり](#パートナー経由と自前ルータ)で決まる |
 
 **分類 2 は分類 1 の代わりに使えるという意味ではない。** 運用の責任分担が変わり、確認する項目も
 増える。どちらを採るかは[選び方](#選び方)にある。
 
-**Preview を GA と同じ根拠にしない。** 対応ペア・機能・料金はいずれも変更されうる。AWS の
-preview 告知は対応リージョンを 4 つ挙げているが、帯域の刻みと SLA についてはこの段階では
-述べていない。
+**GA の確認は AWS 側の告知と一覧に基づく。** Microsoft 側の一次情報は未確認で、
+帯域の刻みと SLA はこの文書では確認していない。
 
 #### Azure Multicloud Interconnect の出典の弱さ
 
+**2026-12-06 に AWS 側の GA の告知を確認した。Microsoft 側の一次情報は未確認である。**
 Azure 側のサービスについて見つけられた記述は Microsoft の
 [Azure blog](https://azure.microsoft.com/en-us/blog/introducing-azure-multicloud-interconnect-for-aws/) と
 [Tech Community の記事](https://techcommunity.microsoft.com/blog/azurenetworkingblog/simpler-private-connectivity-between-azure-and-aws-with-azure-multicloud-interco/4550556)で、
@@ -264,21 +269,21 @@ Azure 側のサービスについて見つけられた記述は Microsoft の
 
 | ブログの記述 | 扱い |
 |---|---|
-| GA 時点で最大 100 Gbps、需要に応じて容量を動的に拡張できる | ブログのみ。GA 時点の話であり、Preview の値ではない |
+| GA 時点で最大 100 Gbps、需要に応じて容量を動的に拡張できる | ブログのみ。リファレンスで裏を取れていない |
 | Azure Private Link まで private な経路が延びる | ブログのみ。この構成は Azure 側のストレージを Origin にしないため、直接は効かない |
 
-**ブログはリファレンスの代わりにならない。** 設計の根拠にする場合は、GA 時点で Microsoft Learn
+**ブログはリファレンスの代わりにならない。** 設計の根拠にする場合は、Microsoft Learn
 側に記載が現れるかを確認すること。
 
 ### 経路の形
 
-**経路が 2 通りある。** 上が分類 1（Preview）、下が分類 2 である。
+**経路が 2 通りある。** 上が分類 1（GA）、下が分類 2 である。
 
 ```mermaid
 flowchart LR
     ANF["Azure NetApp Files"] -. "未確認<br/>FlexCache 対応構成表に記載なし" .-> FSXN
     ANF --- VNET["Azure VNet"]
-    VNET --- IC["管理サービス（Preview）<br/>AWS Interconnect – multicloud<br/>と Azure Multicloud Interconnect"]
+    VNET --- IC["管理サービス（GA）<br/>AWS Interconnect – multicloud<br/>と Azure Multicloud Interconnect"]
     IC --- AWSVPC["AWS VPC"]
     VNET --- ER["ExpressRoute"]
     ER --- FAB["相互接続プロバイダの<br/>ファブリック"]
@@ -290,13 +295,13 @@ flowchart LR
 | 区間 | 機構 | 誰が設定するか | 段階 |
 |---|---|---|---|
 | Azure NetApp Files ↔ Azure VNet | ANF のマウント経路 | 利用者 | Microsoft のドキュメント記載 |
-| Azure VNet ↔ AWS VPC（分類 1） | AWS Interconnect – multicloud と Azure Multicloud Interconnect | 両 CSP が物理と冗長性を持ち、利用者は相手 CSP・リージョン・帯域を選ぶ | **Preview**。4 ペア |
+| Azure VNet ↔ AWS VPC（分類 1） | AWS Interconnect – multicloud と Azure Multicloud Interconnect | 両 CSP が物理と冗長性を持ち、利用者は相手 CSP・リージョン・帯域を選ぶ | **GA**。3 ペア |
 | Azure VNet ↔ ExpressRoute（分類 2） | ExpressRoute 回線と接続 | 利用者 | ドキュメント記載 |
 | ExpressRoute ↔ Direct Connect（分類 2） | 相互接続プロバイダのファブリック内での相互接続 | 利用者とプロバイダ | プロバイダごとに異なる。**当リポジトリでは未確認** |
 | Direct Connect ↔ AWS VPC（分類 2） | virtual interface と virtual private gateway / Transit Gateway | 利用者 | ドキュメント記載 |
 | Azure NetApp Files → FSx for ONTAP を Cache とする FlexCache | — | — | **未確認**。上の破線 |
 
-**分類 1 が Preview になっても破線は変わらない。** ネットワークが到達することと、FlexCache の
+**分類 1 が GA になっても破線は変わらない。** ネットワークが到達することと、FlexCache の
 対応構成に載っていることは別である。
 
 ## Oracle Cloud Infrastructure (OCI)
@@ -306,6 +311,7 @@ flowchart LR
 | サービス | この構成との関係 |
 |---|---|
 | OCI File Storage | NFS のファイルストレージ。ONTAP でないため、この構成の機構は適用できない |
+| OCI NetApp Storage Service | 2026-09-29 に Oracle が発表した管理サービス（[発表](https://www.oracle.com/news/announcement/netapp-and-oracle-to-launch-fully-managed-cloud-storage-service-for-demanding-ai-and-enterprise-workloads-2026-09-29/)）。**発表済み・提供未開始**で、GA は 12 か月以内の計画、リージョンは未公表。発表には将来の製品に関する免責が付いている。この構成との関係は、提供が始まるまで判断しない |
 | OCI Object Storage | オブジェクトストレージ。収集側のアプリケーションが書き込む先として使う場合、この構成の S3 Access Point とは別の経路になる |
 
 ### 接続の選択肢
@@ -360,25 +366,35 @@ Direct Connect と ExpressRoute / Cloud Interconnect / FastConnect は分類 2 �
 
 | クラウド | 接続サービス | 対応リージョンのペア | 適する場面 |
 |---|---|---|---|
-| Google Cloud | AWS Interconnect – multicloud | 8 組（米国 3・欧州 3・アジア太平洋 2）。日本を含まない | 対応ペアの範囲内で、物理と冗長性を持ちたくない場合 |
+| Google Cloud | AWS Interconnect – multicloud | 9 組（米国 3・欧州 3・アジア太平洋 3）。東京を含み、大阪を含まない | 対応ペアの範囲内で、物理と冗長性を持ちたくない場合 |
 | Google Cloud | Partner Cross-Cloud Interconnect for AWS | Google Cloud 側の paired location に従う | 1 Gbps 単位の帯域が要る場合、Google Cloud 側から発注したい場合 |
+| Azure | AWS Interconnect – multicloud | 3 組（us-east-1、eu-central-1、ap-southeast-2）。日本を含まない | 対応ペアの範囲内で、物理と冗長性を持ちたくない場合。出典の注記は[Azure の節](#azure-multicloud-interconnect-の出典の弱さ)にある |
+| Azure | Azure Multicloud Interconnect | 上と同じ経路の Azure 側 | 同上。加えて**リファレンスに未記載**であることが前提になる |
 | OCI | AWS Interconnect – multicloud | us-east-1 ↔ us-ashburn-1 | このペアに閉じる場合 |
 | OCI | Oracle Interconnect for AWS | us-ashburn-1 ↔ us-east-1 | 同じペア。MACsec が明記されている点を根拠にしたい場合 |
 
 ### Preview
 
-| クラウド | 接続サービス | 対応リージョンのペア | 適する場面 |
-|---|---|---|---|
-| Azure | AWS Interconnect – multicloud | 4 組（us-east-1、us-west-1、eu-central-1、ap-southeast-2）。日本を含まない | Preview の変更を受け入れられる検証目的。**本番の設計根拠にはしない** |
-| Azure | Azure Multicloud Interconnect | 上と同じ経路の Azure 側 | 同上。加えて**リファレンスに未記載**であることが前提になる |
+**現時点で該当なし。** 2026-12-06 の一覧では、3 つの CSP の行はすべて GA である。Preview の行が
+加わったら、ここへ置き、GA の表と混ぜない。
 
-Google Cloud（2025-11 に preview 告知）と OCI（2026-05 に preview 告知）はいずれも GA へ移行済みで、
-Azure は 2026-08 に preview 告知が出た段階である。
+Google Cloud（2025-11 に preview 告知）と OCI（2026-05 に preview 告知）と Azure
+（2026-08 に preview 告知、2026-11 に GA 告知）は、いずれも GA へ移行済みである。
 
 ### 予定
 
-**現時点で該当なし。** 3 つの CSP はいずれも Preview 以上に達している。次の CSP が加わったときに
-ここへ戻す。
+**接続サービスの予定は、現時点で該当なし。** 次の CSP が加わったときにここへ戻す。
+
+ストレージ側には、発表済みで提供が始まっていないものが 1 つある。これは接続サービスではなく
+ストレージサービスで、上の表の対象ではないので、ここに別に置く。
+
+| クラウド | サービス | 段階 | リージョンと GA の時期 |
+|---|---|---|---|
+| OCI | OCI NetApp Storage Service | 発表済み・提供未開始（2026-09-29 発表） | GA は 12 か月以内の計画。リージョンは未公表 |
+
+出典は [Oracle の発表](https://www.oracle.com/news/announcement/netapp-and-oracle-to-launch-fully-managed-cloud-storage-service-for-demanding-ai-and-enterprise-workloads-2026-09-29/)
+で、Oracle は将来の製品に関する免責を付けている。計画は変わりうるので、この表を提供開始や
+リージョンの根拠にしない。
 
 ## パートナー経由と自前ルータ
 
@@ -420,15 +436,24 @@ Azure は 2026-08 に preview 告知が出た段階である。
 
 ## 日本リージョンの現状
 
-**東京・大阪のいずれも、AWS Interconnect – multicloud の対応ペアに含まれていない**
-（[Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)）。
+**東京（`ap-northeast-1`）は、Google Cloud の asia-northeast1（東京）とのペアが AWS Interconnect –
+multicloud の対応ペアにある（GA）。大阪（`ap-northeast-3`）は、どの CSP のペアにも含まれていない**
+（[Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)、
+2026-12-06 取得）。Azure と OCI の対応ペアに日本のリージョンは無い。
 Oracle Interconnect for AWS も us-ashburn-1 ↔ us-east-1 のみである
 （[Oracle](https://docs.oracle.com/iaas/Content/multicloud/interconnect-aws.htm)）。
 **これは分類 1 についての事実である。**
 
-日本の東西で AWS と他クラウドを private につなぐ場合は分類 2 または 3 になり、その可否は
-[3 つのロケーションの重なり](#使えるかを決めるもの)で決まる。**Azure が Preview に上がっても
-日本のペアは増えていない**（対応は us-east-1、us-west-1、eu-central-1、ap-southeast-2）。
+日本を起点にする場合は、次のように分かれる。
+
+| 起点と相手 | 取れる分類 |
+|---|---|
+| 東京と Google Cloud の東京 | 1 管理サービス（GA） |
+| 東京と Azure、東京と OCI | 2 パートナー経由または 3 自前ルータ |
+| 大阪と、どの CSP | 2 パートナー経由または 3 自前ルータ |
+
+分類 2 または 3 の可否は[3 つのロケーションの重なり](#使えるかを決めるもの)で決まる。
+**Azure が GA になっても日本のペアは増えていない**（対応は us-east-1、eu-central-1、ap-southeast-2）。
 
 ## 選び方
 
@@ -442,10 +467,11 @@ Oracle Interconnect for AWS も us-ashburn-1 ↔ us-east-1 のみである
    ロケーション・プロバイダの拠点で決まる。経路とルーティングの責任は利用者が持つ。
 3. **分類 1 が使える場合に、その中で比べる。** Google Cloud は AWS 側と Google 側の 2 つの
    管理サービスがあり、帯域の刻みと発注の向きが違う。OCI は 2 つあり、暗号化の記述の明示度が違う。
-   Azure も 2 つあるが、どちらも Preview である。
+   Azure も 2 つある。
 4. **ライフサイクルを可否と混ぜない。** ペアが表にあることと、そのペアが GA であることは別で
-   ある。Azure の 4 ペアは Preview なので、**表にあることを GA と同じ根拠として扱わない。**
-   本番で分類 1 を前提にするなら、GA まで待つか、Preview の変更を受け入れられる範囲に
+   ある。2026-12-06 の一覧では 3 つの CSP の行はすべて GA だが、Preview の行が加わった場合は、
+   **表にあることを GA と同じ根拠として扱わない。**
+   本番で分類 1 を前提にするなら、Preview の行は GA まで待つか、Preview の変更を受け入れられる範囲に
    影響を閉じるか、分類 2 で作るかのいずれかになる。
 
 **この構成側の除外条件も同じ粒度で挙げる。** 接続がつながっても、他クラウドのファイルストレージを
@@ -543,8 +569,8 @@ MTU の不一致で起きるのは接続失敗ではなく、小さな読み取�
 | FSx for ONTAP を Origin、Google Cloud NetApp Volumes（ONTAP モード）を Cache とする FlexCache | documented + 他プロジェクトで一度観測（この repo では未再現。[検証状況](verification-status.md)に既出） | このリポジトリでの再現と、MTU をそろえた経路での読み取り実測 |
 | FSx for ONTAP を Origin、Azure NetApp Files を Cache とする FlexCache | 未確認（[検証状況](verification-status.md)に既出） | 同上。ANF 側がクラスタピアリングを外部に提供するかを含む |
 | パートナー経由（Direct Connect + プロバイダのファブリック + 相手クラウドの専用線）でのクラスタピアリング成立 | 未確認 | 実機での疎通と、MTU をそろえた状態での FlexCache 読み取り |
-| AWS Interconnect – multicloud 経由でのクラスタピアリング成立と、その経路での FlexCache 読み取り | 未確認 | 実機での疎通。**対応ペアに日本が無いため、測定するなら対応ペアのリージョンに環境を作る必要がある** |
-| Azure Multicloud Interconnect の帯域・SLA・料金 | 未確認 | Microsoft Learn 側のリファレンスに記載が現れること。ブログの数値は GA 時点の話で Preview の値ではない |
+| AWS Interconnect – multicloud 経由でのクラスタピアリング成立と、その経路での FlexCache 読み取り | 未確認 | 実機での疎通。**日本の対応ペアは東京と Google Cloud の東京だけなので、Azure や OCI、大阪で測定するなら対応ペアのリージョンに環境を作る必要がある** |
+| Azure Multicloud Interconnect の帯域・SLA・料金 | 未確認 | Microsoft Learn 側のリファレンスに記載が現れること。ブログの数値はリファレンスで裏を取れていない |
 | 遠隔・高レイテンシ経路での可視化までの所要時間 | 未検証（[検証状況](verification-status.md)に既出） | 環境を併記した測定 |
 | 各経路の帯域あたり料金 | 未計測 | サンプル実行と本番見積りを分けた記載 |
 
