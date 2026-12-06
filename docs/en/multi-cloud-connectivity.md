@@ -84,7 +84,7 @@ FSx for ONTAP as the cache — is the part this document does not claim.
 Access Point). Arrows run right over private connectivity to three other clouds: Google Cloud VPC
 with Google Cloud NetApp Volumes, OCI VCN with OCI File Storage, and Azure VNet with Azure NetApp
 Files. Google Cloud and OCI reach AWS via AWS Direct Connect or AWS Interconnect – multicloud
-(both GA); Azure reaches it via the same path at Preview (as of 2026-08), or via a partner route
+(both GA); Azure reaches it via the same path at GA (as of 2026-12), or via a partner route
 (category 2) that connects AWS Direct Connect to Azure ExpressRoute through an interconnect
 provider's fabric. Every arrow stops at the peer cloud's VPC/VNet/VCN, and a note states that
 what lies beyond — another cloud's file storage as the origin with FSx for ONTAP as the cache —
@@ -94,14 +94,14 @@ The same content as a table.
 
 | Cloud | Storage | Own-cloud side | Way available today | Connectivity service |
 |---|---|---|---|---|
-| Google Cloud | Google Cloud NetApp Volumes | Google Cloud VPC | 1 Managed service (GA) | AWS Interconnect – multicloud (GA, eight pairs) or Partner Cross-Cloud Interconnect for AWS |
+| Google Cloud | Google Cloud NetApp Volumes | Google Cloud VPC | 1 Managed service (GA) | AWS Interconnect – multicloud (GA, nine pairs) or Partner Cross-Cloud Interconnect for AWS |
 | OCI | OCI File Storage | OCI VCN | 1 Managed service (GA) | AWS Interconnect – multicloud (GA, one pair) or Oracle Interconnect for AWS |
-| Azure | Azure NetApp Files | Azure VNet | 1 Managed service (**Preview**) or 2 Partner route | AWS Interconnect – multicloud (Preview, four pairs) with Azure Multicloud Interconnect, or ExpressRoute and Direct Connect joined inside an interconnection provider's fabric |
+| Azure | Azure NetApp Files | Azure VNet | 1 Managed service (GA) or 2 Partner route | AWS Interconnect – multicloud (GA, three pairs) with Azure Multicloud Interconnect, or ExpressRoute and Direct Connect joined inside an interconnection provider's fabric |
 
 **"Way available today" says whether way 1 can be used for that cloud.** All three can also be built
-with way 2. **Azure alone is at Preview, and is not treated as equivalent to the two at GA.** A
-Preview's Region pairs and features can change, so depending on Preview behaviour in a production
-design takes that as its premise.
+with way 2. The pair counts differ (nine, three and one), so **the same GA does not mean the same
+range of Regions.** Azure's GA is confirmed from AWS's announcement; Microsoft's own primary source is
+unconfirmed ([the Azure section](#how-weak-the-azure-multicloud-interconnect-sources-are)).
 
 On the icons in the figure. Azure NetApp Files uses Microsoft's
 [Azure architecture icons](https://learn.microsoft.com/azure/architecture/icons/), following that
@@ -137,8 +137,8 @@ far apart, Transit Gateway does not reach and Cloud WAN is required.
 
 The pairs AWS publishes are as follows
 ([Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html),
-retrieved 2026-09-02). **A pair that is not here cannot be built with this managed service.** The
-right-hand column is the lifecycle per CSP, and **a Preview row is not treated as a GA row.**
+retrieved 2026-12-06). **A pair that is not here cannot be built with this managed service.** The
+right-hand column is the lifecycle per CSP, and **a Preview row, if one is added, is not treated as a GA row.**
 
 | AWS Region | Target CSP and Region | Lifecycle |
 |---|---|---|
@@ -148,12 +148,12 @@ right-hand column is the lifecycle per CSP, and **a Preview row is not treated a
 | eu-west-2 (London) | Google Cloud europe-west2 (London) | GA |
 | eu-central-1 (Frankfurt) | Google Cloud europe-west3 (Frankfurt) | GA |
 | eu-north-1 (Stockholm) | Google Cloud europe-north2 (Stockholm) | GA |
+| ap-northeast-1 (Tokyo) | Google Cloud asia-northeast1 (Tokyo) | GA |
 | ap-southeast-1 (Singapore) | Google Cloud asia-southeast1 (Singapore) | GA |
 | ap-southeast-2 (Sydney) | Google Cloud australia-southeast1 (Sydney) | GA |
-| us-east-1 (N. Virginia) | Azure eastus (US East) | Preview |
-| us-west-1 (N. California) | Azure westus (West US) | Preview |
-| eu-central-1 (Frankfurt) | Azure germanywestcentral (Germany West Central) | Preview |
-| ap-southeast-2 (Sydney) | Azure australiaeast (Australia East) | Preview |
+| us-east-1 (N. Virginia) | Azure eastus (US East) | GA |
+| eu-central-1 (Frankfurt) | Azure germanywestcentral (Germany West Central) | GA |
+| ap-southeast-2 (Sydney) | Azure australiaeast (Australia East) | GA |
 | us-east-1 (N. Virginia) | OCI us-ashburn-1 (Ashburn) | GA |
 
 **This table is not maintained by hand.** `make interconnect-regions` retrieves the page above and
@@ -161,13 +161,16 @@ compares it against both the Japanese and the English table, failing on any dive
 page could not be retrieved it **fails as not retrieved**, rather than reporting no divergence
 ([policy that lives in the checkers](../agent/policy-in-code.md)).
 
-**Neither Tokyo nor Osaka appears in any CSP's pairs.** The situation for starting from Japan is set
+**Tokyo (`ap-northeast-1`) is paired with Google Cloud asia-northeast1 (Tokyo). Osaka
+(`ap-northeast-3`) appears in no CSP's pairs.** The situation for starting from Japan is set
 out in [the state of the Japanese Regions](#the-state-of-the-japanese-regions).
 
 ### A different service under the same name — AWS Interconnect – last mile
 
 The same user guide carries `AWS Interconnect – last mile`. **It does not join two CSPs; it brings a
-carrier circuit to AWS.** It is offered with Lumen, from the New Jersey sites in us-east-1 to any AWS
+carrier circuit to AWS.** As of 2026-12-06 the same page lists Lumen, AT&T, Megaport and Equinix as
+providers, with GA and preview offerings mixed, and the Regions are in the United States only. The
+Lumen offering runs from the New Jersey sites in us-east-1 to any AWS
 Region, or from anywhere in the continental United States over Lumen's fabric
 ([Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)).
 Where the serve side sits at a site, it can form part of the path — but **the three ways above
@@ -193,7 +196,7 @@ Google side. Both take the same shape: use capacity that is already built.
 
 #### From the AWS side — AWS Interconnect – multicloud
 
-GA as above, with Google Cloud as the first supported CSP. Eight Region pairs.
+GA as above, with Google Cloud as the first supported CSP. Nine Region pairs.
 
 #### From the Google side — Partner Cross-Cloud Interconnect for AWS
 
@@ -230,7 +233,7 @@ flowchart LR
 | Segment | Mechanism | Stage |
 |---|---|---|
 | Google Cloud NetApp Volumes to Google Cloud VPC | GCNV's mount path | Documented by Google Cloud / NetApp |
-| Google Cloud VPC to AWS VPC | AWS Interconnect – multicloud or Partner Cross-Cloud Interconnect for AWS | **GA**. Eight pairs, none in Japan |
+| Google Cloud VPC to AWS VPC | AWS Interconnect – multicloud or Partner Cross-Cloud Interconnect for AWS | **GA**. Nine pairs, including Tokyo (ap-northeast-1) and excluding Osaka |
 | AWS VPC to FSx for ONTAP | A volume and an S3 Access Point in the same Region and account | [verified](verification-status.md) |
 | Google Cloud NetApp Volumes to a FlexCache with FSx for ONTAP as cache | — | **unconfirmed**. The dashed edge above |
 
@@ -249,27 +252,28 @@ supported FlexCache configurations are different claims.
 
 ### Connectivity options
 
-**Azure joined the CSPs supported by AWS Interconnect – multicloud in 2026-08, at Preview**
-([preview announcement](https://aws.amazon.com/about-aws/whats-new/2026/08/aws-announces-AWS-interconnect-multicloud-microsoft-azure-preview/);
-the [product page](https://aws.amazon.com/interconnect/multicloud/) now reads "Microsoft Azure
-(Preview)"). As with Google Cloud and OCI, **there is a counterpart managed service on the Azure
-side.**
+**Azure joined the CSPs supported by AWS Interconnect – multicloud in 2026-08 as a Preview, and
+became generally available in 2026-11**
+([preview announcement](https://aws.amazon.com/about-aws/whats-new/2026/08/aws-announces-AWS-interconnect-multicloud-microsoft-azure-preview/),
+[GA announcement](https://aws.amazon.com/about-aws/whats-new/2026/11/aws-announces-AWS-interconnect-multicloud-azure-ga/),
+[product page](https://aws.amazon.com/interconnect/multicloud/)). As with Google Cloud and OCI,
+**there is a counterpart managed service on the Azure side.**
 
 | Way | Option | Status |
 |---|---|---|
-| 1 Managed service | AWS Interconnect – multicloud | **Preview**. The AWS Regions covered are us-east-1, us-west-1, eu-central-1 and ap-southeast-2, listed under [supported Region pairs](#supported-region-pairs). It can be created from the console, the CLI or the API |
+| 1 Managed service | AWS Interconnect – multicloud | **GA**. The AWS Regions covered are us-east-1, eu-central-1 and ap-southeast-2, listed under [supported Region pairs](#supported-region-pairs). The Azure pair with us-west-1 that existed during the Preview is not in the 2026-12-06 list. It can be created from the console, the CLI or the API |
 | 1 Managed service | Azure Multicloud Interconnect | The facing service, created from the Azure side. **The only sources found are Microsoft blogs; it is not in the Microsoft Learn reference** (below) |
 | 2 Partner route | ExpressRoute and Direct Connect joined inside an interconnection provider's fabric | Each service is documented. **This repository has not measured the combination.** Availability is decided by [overlapping locations](#partner-route-and-self-built-router) |
 
 **Way 2 is not a substitute for way 1.** The division of operational responsibility changes and the
 list of things to confirm grows. Which to take is in [how to choose](#how-to-choose).
 
-**Do not use a Preview as GA-strength evidence.** Region pairs, features and pricing can all change.
-AWS's preview announcement names four Regions but says nothing at this stage about bandwidth
-increments or an SLA.
+**The GA status rests on AWS's announcement and list.** Microsoft's own primary source is unconfirmed,
+and this document has not checked bandwidth increments or an SLA.
 
 #### How weak the Azure Multicloud Interconnect sources are
 
+**On 2026-12-06 the AWS announcement of GA was checked. Microsoft's own primary source is unconfirmed.**
 What was found on the Azure-side service is Microsoft's
 [Azure blog](https://azure.microsoft.com/en-us/blog/introducing-azure-multicloud-interconnect-for-aws/)
 and a [Tech Community post](https://techcommunity.microsoft.com/blog/azurenetworkingblog/simpler-private-connectivity-between-azure-and-aws-with-azure-multicloud-interco/4550556),
@@ -279,21 +283,21 @@ The blogs state the following two things, neither corroborated by a reference.
 
 | What the blog states | How it is treated |
 |---|---|
-| Up to 100 Gbps at GA, with capacity expanding dynamically as demand grows | Blog only. It describes GA, not the Preview figure |
+| Up to 100 Gbps at GA, with capacity expanding dynamically as demand grows | Blog only. Not corroborated by a reference |
 | The private path extends as far as Azure Private Link | Blog only. This architecture does not make Azure-side storage the origin, so it does not bear on it directly |
 
 **A blog is not a substitute for a reference.** Where one is needed as a basis for design, confirm
-whether Microsoft Learn carries the material by the time of GA.
+whether Microsoft Learn carries the material.
 
 ### The shape of the path
 
-**There are two paths.** The upper one is way 1 (Preview), the lower one way 2.
+**There are two paths.** The upper one is way 1 (GA), the lower one way 2.
 
 ```mermaid
 flowchart LR
     ANF["Azure NetApp Files"] -. "unconfirmed<br/>not in the FlexCache table" .-> FSXN
     ANF --- VNET["Azure VNet"]
-    VNET --- IC["Managed service (Preview)<br/>AWS Interconnect – multicloud<br/>with Azure Multicloud Interconnect"]
+    VNET --- IC["Managed service (GA)<br/>AWS Interconnect – multicloud<br/>with Azure Multicloud Interconnect"]
     IC --- AWSVPC["AWS VPC"]
     VNET --- ER["ExpressRoute"]
     ER --- FAB["Interconnection provider's<br/>fabric"]
@@ -305,13 +309,13 @@ flowchart LR
 | Segment | Mechanism | Who configures it | Stage |
 |---|---|---|---|
 | Azure NetApp Files to Azure VNet | ANF's mount path | You | Documented by Microsoft |
-| Azure VNet to AWS VPC (way 1) | AWS Interconnect – multicloud with Azure Multicloud Interconnect | Both CSPs own the physical layer and the redundancy; you pick the CSP, the Region and the bandwidth | **Preview**. Four pairs |
+| Azure VNet to AWS VPC (way 1) | AWS Interconnect – multicloud with Azure Multicloud Interconnect | Both CSPs own the physical layer and the redundancy; you pick the CSP, the Region and the bandwidth | **GA**. Three pairs |
 | Azure VNet to ExpressRoute (way 2) | An ExpressRoute circuit and its connection | You | Documented |
 | ExpressRoute to Direct Connect (way 2) | The cross-connect inside the interconnection provider's fabric | You and the provider | Differs by provider. **unconfirmed in this repository** |
 | Direct Connect to AWS VPC (way 2) | A virtual interface and a virtual private gateway / Transit Gateway | You | Documented |
 | Azure NetApp Files to a FlexCache with FSx for ONTAP as cache | — | — | **unconfirmed**. The dashed edge above |
 
-**Way 1 reaching Preview does not change the dashed edge.** Network reachability and presence in the
+**Way 1 being GA does not change the dashed edge.** Network reachability and presence in the
 supported FlexCache configurations are different claims.
 
 ## Oracle Cloud Infrastructure (OCI)
@@ -321,6 +325,7 @@ supported FlexCache configurations are different claims.
 | Service | Relationship to this architecture |
 |---|---|
 | OCI File Storage | NFS file storage. Not ONTAP, so this architecture's mechanisms do not apply |
+| OCI NetApp Storage Service | A managed service Oracle announced on 2026-09-29 ([announcement](https://www.oracle.com/news/announcement/netapp-and-oracle-to-launch-fully-managed-cloud-storage-service-for-demanding-ai-and-enterprise-workloads-2026-09-29/)). **Announced, not yet available**: GA is planned within 12 months and the Regions are unpublished. The announcement carries a forward-looking-statements disclaimer. How it relates to this architecture is not judged until it is available |
 | OCI Object Storage | Object storage. If a collecting application writes there, that is a separate path from this architecture's S3 Access Point |
 
 ### Connectivity options
@@ -376,25 +381,36 @@ repository uses for confidence in a claim ([verification status](verification-st
 
 | Cloud | Connectivity service | Region pairs | Where it suits |
 |---|---|---|---|
-| Google Cloud | AWS Interconnect – multicloud | Eight pairs (three US, three Europe, two Asia Pacific). None in Japan | Within those pairs, where you do not want to own physical infrastructure or redundancy |
+| Google Cloud | AWS Interconnect – multicloud | Nine pairs (three US, three Europe, three Asia Pacific). Includes Tokyo, excludes Osaka | Within those pairs, where you do not want to own physical infrastructure or redundancy |
 | Google Cloud | Partner Cross-Cloud Interconnect for AWS | Per Google Cloud's paired locations | Where 1 Gbps increments are needed, or where ordering from the Google Cloud side is preferred |
+| Azure | AWS Interconnect – multicloud | Three pairs (us-east-1, eu-central-1, ap-southeast-2). None in Japan | Within those pairs, where you do not want to own physical infrastructure or redundancy. The source note is in [the Azure section](#how-weak-the-azure-multicloud-interconnect-sources-are) |
+| Azure | Azure Multicloud Interconnect | The Azure side of the same path | The same, and additionally takes as its premise that it is **absent from the reference** |
 | OCI | AWS Interconnect – multicloud | us-east-1 to us-ashburn-1 | Where the design closes within that pair |
 | OCI | Oracle Interconnect for AWS | us-ashburn-1 to us-east-1 | The same pair. Where an explicit MACsec statement is wanted as the basis |
 
 ### Preview
 
-| Cloud | Connectivity service | Region pairs | Where it suits |
-|---|---|---|---|
-| Azure | AWS Interconnect – multicloud | Four pairs (us-east-1, us-west-1, eu-central-1, ap-southeast-2). None in Japan | Verification work that can absorb Preview changes. **Not a basis for a production design** |
-| Azure | Azure Multicloud Interconnect | The Azure side of the same path | The same, and additionally takes as its premise that it is **absent from the reference** |
+**None at present.** In the 2026-12-06 list every row for the three CSPs is GA. If a Preview row is
+added, it goes here and is not mixed into the GA table.
 
-Google Cloud (preview announced 2025-11) and OCI (preview announced 2026-05) have both moved to GA;
-Azure is at the stage of a preview announcement made in 2026-08.
+Google Cloud (preview announced 2025-11), OCI (preview announced 2026-05) and Azure (preview
+announced 2026-08, GA announced 2026-11) have all moved to GA.
 
 ### Planned
 
-**None at present.** All three CSPs have reached Preview or beyond. This is where the next CSP goes
-when one is added.
+**No connectivity service is planned at present.** This is where the next CSP goes when one is added.
+
+On the storage side there is one service that is announced but not yet available. It is a storage
+service rather than a connectivity service, so it is outside the tables above and is placed
+separately here.
+
+| Cloud | Service | Stage | Regions and GA timing |
+|---|---|---|---|
+| OCI | OCI NetApp Storage Service | Announced, not yet available (announced 2026-09-29) | GA is planned within 12 months. Regions are unpublished |
+
+The source is [Oracle's announcement](https://www.oracle.com/news/announcement/netapp-and-oracle-to-launch-fully-managed-cloud-storage-service-for-demanding-ai-and-enterprise-workloads-2026-09-29/),
+which carries a forward-looking-statements disclaimer. Plans can change, so this table is not a basis
+for availability or Regions.
 
 ## Partner route and self-built router
 
@@ -437,16 +453,25 @@ sources before design starts.
 
 ## The state of the Japanese Regions
 
-**Neither Tokyo nor Osaka is among AWS Interconnect – multicloud's supported pairs**
-([Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html)).
+**Tokyo (`ap-northeast-1`) is paired with Google Cloud asia-northeast1 (Tokyo) in AWS Interconnect –
+multicloud's supported pairs (GA). Osaka (`ap-northeast-3`) appears in no CSP's pairs**
+([Regional Availability](https://docs.aws.amazon.com/interconnect/latest/userguide/region-availability.html),
+retrieved 2026-12-06). No Japanese Region is in the Azure or OCI pairs.
 Oracle Interconnect for AWS is likewise us-ashburn-1 to us-east-1 only
 ([Oracle](https://docs.oracle.com/iaas/Content/multicloud/interconnect-aws.htm)).
 **That is a fact about way 1.**
 
-Connecting AWS privately to another cloud from the Japanese Regions means way 2 or way 3, and
-whether that is possible is decided by
-[the overlap of three locations](#what-decides-whether-it-can-be-used). **Azure reaching Preview did
-not add a Japanese pair** (it covers us-east-1, us-west-1, eu-central-1 and ap-southeast-2).
+Starting from Japan, it divides as follows.
+
+| Start and counterpart | Way available |
+|---|---|
+| Tokyo and Google Cloud's Tokyo | 1 Managed service (GA) |
+| Tokyo and Azure, Tokyo and OCI | 2 Partner route or 3 Self-built router |
+| Osaka and any CSP | 2 Partner route or 3 Self-built router |
+
+Whether way 2 or 3 is possible is decided by
+[the overlap of three locations](#what-decides-whether-it-can-be-used). **Azure reaching GA did
+not add a Japanese pair** (it covers us-east-1, eu-central-1 and ap-southeast-2).
 
 ## How to choose
 
@@ -461,10 +486,11 @@ not add a Japanese pair** (it covers us-east-1, us-west-1, eu-central-1 and ap-s
    routing.
 3. **Where way 1 is available, compare within it.** Google Cloud has two managed services, differing
    in bandwidth increments and in which side can order. OCI has two, differing in how explicit the
-   encryption statement is. Azure has two as well, both at Preview.
+   encryption statement is. Azure has two as well.
 4. **Do not conflate lifecycle with availability.** A pair being in the table and that pair being GA
-   are different things. Azure's four pairs are at Preview, so **presence in the table is not
-   GA-strength evidence.** Taking way 1 as a premise in production means either waiting for GA,
+   are different things. In the 2026-12-06 list every row for the three CSPs is GA, but if a Preview
+   row is added, **presence in the table is not GA-strength evidence.**
+   Taking way 1 as a premise in production for a Preview row means either waiting for GA,
    confining the impact to what a Preview change can be absorbed by, or building way 2 instead.
 
 **This architecture's own exclusion conditions belong here at the same granularity.** Even with
@@ -555,8 +581,8 @@ environment and the procedure stated alongside. Real-environment re-verification
 | A FlexCache with FSx for ONTAP as origin and Google Cloud NetApp Volumes (ONTAP-mode) as cache | documented + observed once in another project (not reproduced in this repo; already in [verification status](verification-status.md)) | Reproduction in this repository, and a read measurement over an MTU-aligned route |
 | A FlexCache with FSx for ONTAP as origin and Azure NetApp Files as cache | unconfirmed (already in [verification status](verification-status.md)) | The same, including whether ANF exposes cluster peering externally |
 | Cluster peering over a partner route (Direct Connect, the provider's fabric, the other cloud's circuit) | unconfirmed | Reachability on real equipment, and a FlexCache read with the MTU aligned |
-| Cluster peering over AWS Interconnect – multicloud, and a FlexCache read over that path | unconfirmed | Reachability on real equipment. **No Japanese pair exists, so measuring it means building an environment in a Region that is paired** |
-| Azure Multicloud Interconnect's bandwidth, SLA and pricing | unconfirmed | The material appearing in the Microsoft Learn reference. The blog figures describe GA, not Preview |
+| Cluster peering over AWS Interconnect – multicloud, and a FlexCache read over that path | unconfirmed | Reachability on real equipment. **The only Japanese pair is Tokyo with Google Cloud's Tokyo, so measuring over Azure, OCI or Osaka means building an environment in a Region that is paired** |
+| Azure Multicloud Interconnect's bandwidth, SLA and pricing | unconfirmed | The material appearing in the Microsoft Learn reference. The blog figures are not corroborated by a reference |
 | Time to visibility over a remote or high-latency path | unverified (already in [verification status](verification-status.md)) | A measurement with the environment stated |
 | Cost per unit of bandwidth on each path | not measured | An account that separates a sample run from a production estimate |
 

@@ -15,6 +15,16 @@ from what was known.
 
 ### Added
 
+- **AWS Interconnect – multicloud Region pairs refreshed to AWS's list of 2026-12-06, in the Japanese
+  and English cross-cloud connectivity pages.** Azure moves from Preview to GA (three pairs: us-east-1,
+  eu-central-1, ap-southeast-2; the us-west-1 pair is gone from the list). Google Cloud gains
+  ap-northeast-1 (Tokyo), making nine pairs, so **Tokyo is now paired and Osaka is still in no CSP's
+  pairs**. OCI is unchanged at one pair. The Azure-side service still has only blog sources, now dated
+  as "AWS announcement checked, Microsoft primary source unconfirmed".
+- **OCI NetApp Storage Service recorded as announced, not yet available** (announced 2026-09-29; GA
+  planned within 12 months, Regions unpublished, forward-looking-statements disclaimer). OCI File
+  Storage is unchanged.
+
 - **Multipart size boundaries and write throughput through an S3 Access Point with
   `NetworkOrigin=Internet`, recorded as a sample run on one configuration** (2026-10-07, ap-northeast-1,
   first generation, 128 MBps). Two new claims at verified, each qualified by its run count: a part of
