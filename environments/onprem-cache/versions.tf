@@ -14,7 +14,7 @@ terraform {
   required_providers {
     netapp-ontap = {
       source  = "NetApp/netapp-ontap"
-      version = "2.7.1"
+      version = "2.8.0"
     }
   }
 }
