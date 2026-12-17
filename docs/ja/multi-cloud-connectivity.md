@@ -226,6 +226,7 @@ flowchart LR
 
 **破線の区間は、下の実線がつながっても成立するとは限らない。** ネットワークが到達することと、
 FlexCache の対応構成に載っていることは別である。
+AWS のドキュメントの構成表に載っていないことは今も変わらない。そのうえで、この repo には HA VPN 経由で GCNV（ONTAP モード）を Cache とする実機の測定記録がある（[検証記録](verification/flexcache-gcnv-data-path.md)）。
 
 ## Microsoft Azure
 

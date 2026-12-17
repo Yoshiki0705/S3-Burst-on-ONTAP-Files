@@ -24,6 +24,7 @@
 | [S3 Access Point の書き込みが Cache 側でいつ見えるか](flexcache-s3ap-visibility.md) | 別クラスタの Cache ボリューム上の NFS マウントから、いつ読めるか | 検証済み（FSx for ONTAP どうし） |
 | [S3 Access Point と NFS の相互可視性](s3ap-nfs-visibility.md) | **同一ボリューム**に両方から入ったときの可視性。**FlexCache の検証ではありません** | 検証済み |
 | [全方向の可視性比較と NAS バケットの制約](cross-protocol-directions.md) | 4 方向の反映速度と、FlexCache duality が FSx for ONTAP で有効化できるか | 検証済み |
+| [GCNV を Cache とするデータ経路](flexcache-gcnv-data-path.md) | HA VPN 越しの NFS・SMB・S3 Access Points の書き込みが、GCNV（ONTAP モード）の Cache でいつ見えるか | 検証済み（1 回、2026-12-17。SMB は読み方で値が変わる） |
 | [セキュリティスタイルの継承](flexcache-security-style-inheritance.md) | Cache は Origin のスタイルを継承するか、作成後に変えられるか | 検証済み（継承する。作成時指定も後からの変更も手段が無い） |
 
 ## スループットと上限の記録
