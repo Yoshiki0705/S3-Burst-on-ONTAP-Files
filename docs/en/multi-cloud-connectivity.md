@@ -239,6 +239,7 @@ flowchart LR
 
 **The dashed segment does not follow from the solid ones.** Network reachability and presence in the
 supported FlexCache configurations are different claims.
+The combination is still absent from the AWS configuration table. This repository also holds a measurement on real systems of GCNV (ONTAP-mode) as the cache over HA VPN ([verification record](verification/flexcache-gcnv-data-path.md)).
 
 ## Microsoft Azure
 
