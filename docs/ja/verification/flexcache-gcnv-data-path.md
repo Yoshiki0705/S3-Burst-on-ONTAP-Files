@@ -4,27 +4,27 @@
 🌐 [日本語](flexcache-gcnv-data-path.md) | [English](../../en/verification/flexcache-gcnv-data-path.md) | [🏠 リポジトリトップ](../../../README.md)
 <!-- lang-switcher:end -->
 
-Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。あわせて、ピアの作成経路、Cache の write-back、SMB で待ち受けたときの値の広がりの原因、クライアントから各 LIF までの往復時間も測りました。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。p50 は、30 回の測定値を小さい順に並べた中央の値です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
+Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。あわせて、ピアの作成経路、Cache の write-back、SMB で待ち受けたときの値の広がりの原因、クライアントから各 LIF までの往復時間も測りました。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。p50 は、30 回の測定値を小さい順に並べた中央の値です。LIF は、SVM がクライアントに見せるネットワーク上の接続先（IP アドレスを持つ論理インターフェース）です。fsync は、書いたデータをストレージへ確定させる OS の呼び出しです。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
 
 FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で見える時間](flexcache-s3ap-visibility.md)にあります。接続経路、クライアント、読み方が違うため、値は同じ表に並べず、リンクだけを張っています。
 
 ## 結論
 
-次の値は、AWS ap-northeast-1 の FSx for ONTAP（Origin）と Google Cloud asia-northeast1 の GCNV（Cache）を HA VPN でつないだ構成の、それぞれ 1 回の測定のものです。64 B のファイル、並列度 1、n=30 は共通で、測定日と ONTAP のバージョンは測定が 2 日にわたるため、「測定条件」の表に分けて書きました。一般化しません。
+次の値は、AWS ap-northeast-1 の FSx for ONTAP（Origin）と Google Cloud asia-northeast1 の GCNV（Cache）を HA VPN でつないだ構成の値です。各値は、2 つの測定日のどちらかの 1 回の実施で観測しました。64 B のファイル、並列度 1、n=30 は共通です。測定日と ONTAP のバージョンは「測定条件」の表に分けて書きました。日付は日本時間です。一般化しません。
 
 | 知りたいこと | 答え |
 |---|---|
 | Origin への書き込みが Cache で読めるまでの時間 | Origin への書き込みが Cache で、NFS と SMB のどちらでも数十 ms で見えました（NFS で p50 21.7 ms、SMB で p50 48.9 ms。行 1、行 4。2026-12-17） |
 | S3 Access Points で書いたオブジェクトが Cache で見えるまでの時間 | Cache の NFS で p50 12.5 ms（UNIX の root）、Cache の SMB で p50 25 ms（`WINDOWS` の識別情報）（行 3、行 6。2026-12-17） |
 | Cache に書いたときに、Origin で読めるまでの時間 | Origin に転送され、Origin の NFS で p50 34.5 ms、SMB で p50 26.3 ms で読めた（行 2、行 5。2026-12-17） |
-| SMB の値を引用するとき | Cache の SMB を読む方法で、p50 は 25〜548 ms の範囲で変わる。読み方を併記する |
-| SMB で約 1 秒に広がる原因 | Linux の SMB クライアント（cifs.ko）が、存在しない名前を 1 秒ごとにしか確認し直さないため。Cache、FlexCache、ONTAP の CIFS サーバーのいずれでもなく、マウントオプションを変えても変わらなかった（2026-12-18） |
-| Cache を write-back にすると書き込みは短くなるか | この条件（64 B の新しいファイルを 1 つずつ書く）では短くならなかった。fsync が返るまでの p50 は、write-back の Cache で 9.18 ms、write-around の Cache で 4.56 ms（2026-12-18） |
-| AWS 側のピアの作成経路 | AWS の API、コンソール、CloudFormation のどれでも、クラスタピアと SVM ピアを作れ、GCNV と組めた。FSx for ONTAP 側から作った SVM ピアは、GCNV 側の承認が要った。経路ごとの違いは「ピアの作成経路の比較」（2026-12-18） |
-| 認証なしのクラスタピア | 作れたのは ONTAP の CLI だけ。AWS の API と CloudFormation は、`PassphraseSecretArn` を省くと作成に失敗した。認証必須に戻す順序は「認証なしのクラスタピアと認証必須への戻し方」（2026-12-18） |
-| クライアントから LIF までの往復時間 | クライアント VM から FSx for ONTAP の NFS 用 LIF への ping は平均 3.95 ms。GCNV の NAS 用 LIF は ICMP に応答しなかった（2026-12-18） |
+| SMB の値を引用するとき | 読み方で p50 が変わる。2026-12-17 は 25〜548 ms、2026-12-18 は 37〜532 ms。読み方を併記する |
+| SMB で約 1 秒に広がる原因 | Linux の SMB クライアント（cifs.ko）が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる。サーバー側の寄与がないことまでは示していない。マウントオプションを変えても変わらなかった（2026-12-18） |
+| Cache を write-back にすると書き込みは短くなるか | 短くならなかった（64 B の新しいファイルを 1 つずつ書く条件）。fsync が返るまでの p50 は 9.18 ms（write-back）と 4.56 ms（write-around）（2026-12-18） |
+| AWS 側のピアの作成経路 | AWS の API、コンソール、CloudFormation のどれでも作れ、GCNV と組めた。SVM ピアは GCNV 側の承認が要った。違いは「ピアの作成経路の比較」（2026-12-18） |
+| 認証なしのクラスタピア | 作れたのは ONTAP の CLI だけ。AWS の API と CloudFormation は、`PassphraseSecretArn` を省くと失敗した。戻す順序は「認証なしのクラスタピアと認証必須への戻し方」（日本時間 2026-12-19 の 0 時台。UTC では 12-18） |
+| クライアントから LIF までの往復時間 | FSx for ONTAP の NFS 用 LIF への ping は平均 3.95 ms。GCNV の NAS 用 LIF は ICMP に応答しなかった（2026-12-18） |
 | この構成を組むとき | 順序と前提は「設計時の考慮事項」、つまずいた点は「つまずきと回避」 |
-| ここに書いていない条件の値 | 「測定していないこと」の表のとおり、この測定では答えられない |
+| ここに書いていない条件の値 | 並列度、64 B より大きいファイル、他のリージョン、Active Directory 参加の SMB などは、この測定では答えられない。「測定していないこと」の表を参照 |
 
 ## 設計時の考慮事項
 
@@ -75,12 +75,12 @@ AWS のユーザーガイドは、「全 SVM を許可していれば、SVM ピ�
 
 ### 認証なしのクラスタピアと認証必須への戻し方
 
-`cluster peer policy` の `is-unauthenticated-access-permitted` を true にしたときだけ、認証なしのクラスタピアを作れます。開始前は、FSx for ONTAP と GCNV のどちらも false（`is-unencrypted-access-permitted` は true）で、FSx for ONTAP の他の 4 つのピアはすべて認証ありでした。経路ごとの結果（各 1 回）は次のとおりです。
+`cluster peer policy` の `is-unauthenticated-access-permitted` を true にしたときだけ、認証なしのクラスタピアを作れます。開始前は、FSx for ONTAP と GCNV のどちらも false（`is-unencrypted-access-permitted` は true）で、FSx for ONTAP のクラスタピアは 4 件あり、すべて認証ありでした。この節の測定は、日本時間の 2026-12-19 の 0 時台です（UTC では 12-18）。経路ごとの結果（各 1 回）は次のとおりです。
 
 | 経路 | 認証なしのクラスタピアを作れるか |
 |---|---|
 | ONTAP の CLI（FSx for ONTAP は ONTAP REST、GCNV は CLI プロキシ）の `-no-authentication true` | 作れた。ポリシーが false のときは拒否されるので、両側のポリシーを true にする必要がある |
-| AWS の API | `PassphraseSecretArn` を省くと `BadRequest: ... Member must not be null` |
+| AWS の API | `PassphraseSecretArn` を省くと、SDK（boto3）が送信前に `ParamValidationError` で拒否した。SDK の検証を切って送ると、サービスが `BadRequest: ... Member must not be null` を返した |
 | CloudFormation | `PassphraseSecretArn` を省くと、4 秒で CREATE_FAILED（リファレンスは任意と読める） |
 | GCNV の REST | 認証の項目を省くと、ONTAP がパスフレーズを自動生成する。`authentication.in_use=none` を指定すると 400 |
 
@@ -93,18 +93,19 @@ AWS のユーザーガイドは、「全 SVM を許可していれば、SVM ピ�
 3. AWS の API で、認証なしのクラスタピアを削除する（10 秒）。
 4. FSx for ONTAP のポリシーを false に戻す。ここで成功した。
 
-1 と 2 の後は、まだ拒否されました。GCNV 側のポリシーも、認証なしのピアが残る間は同じ文で拒否され、GCNV 側のピアを REST で削除すると false に戻せました。拒否文が示す別の道（`cluster peer modify -auth-status-admin use-authentication` でピアを認証ありに変える）は、実行していません。ポリシーは、測定後に元の値（false）へ戻しました。
+1 と 2 の後は、まだ拒否されました。GCNV 側のポリシーも、認証なしのピアが残る間は同じ文で拒否され、GCNV 側のピアを REST で削除すると false に戻せました。拒否文が示す別の道（`cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` でピアを認証ありに変える）は、実行していません。ポリシーは、測定後に元の値（false）へ戻しました。
 
 ### write-back の要件と作り方
 
-write-back にした Cache は、書き込みを Origin に確定する前に Cache で受け付けます。ONTAP のドキュメント（docs.netapp.com の FlexCache write-back の概要、有効化手順、要件。2026-12-18 に全文を読んだ）の記述と、GCNV での作り方は次のとおりです。
+write-back にした Cache は、書き込みを Origin に確定する前に Cache で受け付けます。ONTAP のドキュメントの記述と、GCNV での作り方は次のとおりです。出典は、docs.netapp.com の FlexCache write-back の[概要](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-overview.html)と[有効化手順](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-writeback-enable-task.html)（2026-12-18 に全文を読んだ）、[ガイドライン](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-guidelines.html)、[アーキテクチャ](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-architecture.html)、[前提条件](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-prerequisites.html)（この 3 ページは 2026-12-19 に全文を読んだ）です。
 
 | 項目 | 内容 |
 |---|---|
-| 要件 | ONTAP 9.15.1 以降。advanced 権限が要る。作成時の `-is-writeback-enabled true`、または `volume flexcache config modify` で有効にする。削除するときは、先に無効にする |
-| 自動で write-around に戻る条件 | Origin の空きが 20% 以下になると、write-around に自動で切り替わる |
-| NFSv3 での反映 | 別の Cache からのアクセスがあったとき、またはファイルが 2 分以上アイドルのとき（最大 5 分）に Origin へ反映される |
-| リスク | Cache の障害や切断で、Origin に反映する前の書き込みが失われうる |
+| 要件 | ONTAP 9.15.1 以降（概要）。advanced 権限が要る。作成時の `-is-writeback-enabled true`、または `volume flexcache config modify` で有効にする。削除するときは、先に無効にする（有効化手順） |
+| バージョンの推奨 | 9.15.1 は本番の負荷には勧められていない。9.17.1P1 以降を、Origin と Cache の両方で推奨している（前提条件、ガイドライン） |
+| 自動で write-around に戻る条件 | Origin ボリュームの空きが 20% 以下になると、write-around に自動で切り替わる（ガイドライン） |
+| NFSv3 での反映 | 別の Cache からのアクセスがあったとき、またはファイルが 2 分以上アイドルのとき（最大 5 分）に Origin へ反映される（アーキテクチャ） |
+| 切断時の扱い | write-back の Cache が排他ロックの委任（ファイル単位で Cache に渡す書き込みの権限）を持つファイルは、Cache が Origin から切断されると、どの拠点からも読み取りが止まる。長く切断されたとき、管理者が Origin でその委任を手動で取り消すと、切断した Cache の未反映データは失われる（アーキテクチャ）。Cache の障害で未反映データが失われるかは、読んだページに記述を見つけられていない |
 | GCNV の gcloud での作成 | `gcloud netapp volumes create ... --cache-parameters ... write-back-enabled=true` は、ONTAP モードのプールでは拒否された。エラーは `INVALID_ARGUMENT: cannot create volume in ONTAP Mode storage pool via the GCNV Create Volume API. Use the ONTAP Mode API ...` |
 | GCNV の CLI プロキシでの作成 | `gcloud netapp storage-pools execute` で、コマンドの先頭に `set -privilege advanced;` と空白 1 つを付けると、`volume flexcache create ... -is-writeback-enabled true` が通った。作成は約 17 秒。Origin 側の設定は不要だった |
 
@@ -127,8 +128,8 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 | write-back の Cache を作ると、`unable to parse command` になる | advanced 権限で実行していない | CLI プロキシのコマンドの先頭に `set -privilege advanced;` と空白 1 つを付ける |
 | gcloud で write-back の Cache を作ると `INVALID_ARGUMENT` になる | ONTAP モードのプールには、GCNV の Create Volume API では作れない | CLI プロキシで作る（「write-back の要件と作り方」） |
 | 認証なしのクラスタピアを作ると拒否される | `cluster peer policy` が認証なしのアクセスを許可していない。エラーは `Creation of an unauthenticated peering relationship is currently forbidden.` | 両側のポリシーの `is-unauthenticated-access-permitted` を true にする |
-| ポリシーを false に戻せない | 認証なしのクラスタピアが残っている。ONTAP エラー 4653209 の全文は `Cannot change the policy to require authenticated peering while any unauthenticated relationships exist. Command to list incompatible cluster peer relationships: cluster peer show -auth-status-admin no-authentication Command to authenticate a cluster peer relationship: cluster peer modify -auth-status-admin use-authentication` | 認証なしのクラスタピアを削除してから、ポリシーを false に戻す。順序は「認証なしのクラスタピアと認証必須への戻し方」 |
-| SMB で待ち受けると、p50 が約 500 ms、範囲が約 1 秒に広がる | cifs.ko が、存在しない名前を 1 秒ごとにしか確認し直さない | `os.listdir()` で名前が出るのを確かめてから open する。マウントオプションでは変わらない（「SMB の約 1 秒の広がりの原因」） |
+| ポリシーを false に戻せない | 認証なしのクラスタピアが残っている。ONTAP エラー 4653209 の全文（文中の 2 つの改行は空白にして 1 行で書く）は `Cannot change the policy to require authenticated peering while any unauthenticated relationships exist. Command to list incompatible cluster peer relationships: cluster peer show -auth-status-admin no-authentication Command to authenticate a cluster peer relationship: cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | 認証なしのクラスタピアを削除してから、ポリシーを false に戻す。順序は「認証なしのクラスタピアと認証必須への戻し方」 |
+| SMB で待ち受けると、p50 が約 500 ms、範囲が約 1 秒に広がる | cifs.ko が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる | `os.listdir()` で名前が出るのを確かめてから open する。マウントオプションでは変わらない（「SMB の約 1 秒の広がりの原因」） |
 | 名前が `san` の LIF に NFS でマウントすると、応答が返らずに止まる | 確認していない | NAS 用の LIF は、名前が `ilbnas` のもの |
 | `gcloud netapp storage-pools execute` が 0 件を返す | `--location` にリージョンを渡した | `--location` にゾーンを渡す |
 | ping が、FSx for ONTAP の NFS 用 LIF と GCNV の NAS 用 LIF のどちらにも通らない（クライアント VM から 5 回、100% 損失。2026-12-17） | FSx for ONTAP 側は、セキュリティグループが ICMP を許可していたのが GCNV のプライベート サービス アクセスの範囲だけで、VM の範囲を許可していなかった | セキュリティグループでクライアント VM の範囲にも ICMP を許可すると、FSx for ONTAP の LIF には通った（2026-12-18、100 回、損失 0%）。GCNV の NAS 用 LIF は、5 回とも応答せず、理由は確認していない。GCNV の LIF までの時間は、TCP 2049 の接続時間で測る |
@@ -140,21 +141,21 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 
 | 項目 | 2026-12-17 | 2026-12-18 |
 |---|---|---|
-| 対象の測定 | 「測定の値」の行 1〜6、「SMB の読み方で変わる値」 | 「往復時間」、「write-back の書き込み時間」、「SMB の約 1 秒の広がりの原因」、「ピアの所要時間」。認証なしのクラスタピアの測定は、日本時間で 12-19 の 0 時台 |
+| 対象の測定 | 「測定の値」の行 1〜6、「SMB の読み方で変わる値」 | 「往復時間」、「write-back の書き込み時間」、「SMB の約 1 秒の広がりの原因」、「ピアの所要時間」。認証なしのクラスタピアの測定は、日本時間で 2026-12-19 の 0 時台（UTC では 12-18） |
 | Origin 側のリージョン | AWS ap-northeast-1（東京） | 同じ |
 | Cache 側のリージョン | Google Cloud asia-northeast1（東京） | 同じ |
 | Origin の ONTAP | FSx for ONTAP、SINGLE_AZ_1、**ONTAP 9.18.1P6**。SVM に UNIX ボリュームと NTFS ボリュームを 1 本ずつ | FSx for ONTAP、SINGLE_AZ_1、**ONTAP 9.19.1P4D3** |
 | Cache の ONTAP | GCNV のストレージ プール（Flex サービスレベル、Unified、ゾーナル、**ONTAP モード**、1,024 GiB）上の FlexCache ボリューム。バージョンの記録なし | 同じ構成のプールで **ONTAP 9.19.1P5**。Cache は 100 GB |
 | 接続 | HA VPN（Google Cloud）と AWS の仮想プライベートゲートウェイ。トンネル 4 本（AWS の VPN 接続 2 本 × 2）、BGP。Cloud Router の ASN は 65010、AWS 側は 64526 | 同じ |
 | クライアント | Google Compute Engine の e2-small（Debian 12）、default VPC | 同じ。カーネルは Debian 6.1.0-58 |
-| マウント | NFSv3（`actimeo=0`）、SMB は cifs.ko の `vers=3.0,cache=none` | 同じ |
+| マウント | NFSv3（`actimeo=0`）、SMB は cifs.ko の `vers=3.0,cache=none`。マウントの全オプションは記録していない | NFSv3（`actimeo=0`）、SMB は `vers=3.0,cache=none`。`/proc/mounts` には既定値の `actimeo=1,closetimeo=1,serverino,soft` が付いた。2026-12-17 の全オプションは記録がなく、同一とは言えない |
 | SMB の認証 | workgroup のローカルユーザーの NTLM（Active Directory なし） | 同じ |
 | オブジェクトサイズ | 64 B | 同じ |
 | 並列度 | 1 | 同じ |
 | 試行回数とタイムアウト | n=30、タイムアウト 0 件 | n=30（往復時間とピアの測定は、各行に書いた回数）。write-back の測定はタイムアウト 0 件 |
 | 測定対象 | Origin への書き込みが Cache で読めるまでの時間。逆向き（Cache への書き込みが Origin で読めるまで）も測った | 上の「対象の測定」のとおり |
 
-この記録の値は、どれも 1 回の実施で観測したものです。2 つの測定日の値を並べて比べるときは、Origin の ONTAP のバージョンが違う（9.18.1P6 と 9.19.1P4D3）ことを確かめてください。
+日付は日本時間です。各値は、2 つの測定日のどちらかの 1 回の実施で観測しました（往復時間の TCP 接続と write-back の fsync は 2 回実施し、write-back の表には 1 回目の値を載せています）。2 つの測定日の値を並べて比べるときは、Origin の ONTAP のバージョンが違う（9.18.1P6 と 9.19.1P4D3）ことを確かめてください。
 
 ### 測定の値
 
@@ -162,13 +163,13 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 
 | 行 | 書く側 → 読む側 | 読み方 | min（ms） | p50（ms） | max（ms） | クロック |
 |---|---|---|---|---|---|---|
-| 1 | Origin の NFS で書く → Cache の NFS | 書いた直後から読み続ける | 21.3 | 21.7 | 23.6 | 同一 VM |
-| 1c | 対照: Origin の NFS で書く → Origin の NFS | 書いた直後から読み続ける | 30.1 | 30.8 | 31.8 | 同一 VM |
-| 2 | Cache の NFS で書く → Origin の NFS | 書いた直後から読み続ける | 33.7 | 34.5 | 49.6 | 同一 VM |
-| 3 | S3 Access Points（UNIX の root）で PutObject → Cache の NFS | 先に待ち受けて読み続ける | 8.7 | 12.5 | 24.4 | 2 台 |
-| 4 | Origin の SMB で書く → Cache の SMB | 書いた直後から読み続ける | 38.9 | 48.9 | 49.7 | 同一 VM |
-| 4c | 対照: Origin の SMB で書く → Origin の SMB | 書いた直後から読み続ける | 15.5 | 15.9 | 17.0 | 同一 VM |
-| 5 | Cache の SMB で書く → Origin の SMB | 書いた直後から読み続ける | 26.0 | 26.3 | 26.8 | 同一 VM |
+| 1 | Origin の NFS で書く → Cache の NFS | 書き終えてから読み始める（先に待ち受けない） | 21.3 | 21.7 | 23.6 | 同一 VM |
+| 1c | 対照: Origin の NFS で書く → Origin の NFS | 書き終えてから読み始める（先に待ち受けない） | 30.1 | 30.8 | 31.8 | 同一 VM |
+| 2 | Cache の NFS で書く → Origin の NFS | 書き終えてから読み始める（先に待ち受けない） | 33.7 | 34.5 | 49.6 | 同一 VM |
+| 3 | S3 Access Points（UNIX の root）で PutObject → Cache の NFS | 先に待ち受け、読み続ける | 8.7 | 12.5 | 24.4 | 2 台 |
+| 4 | Origin の SMB で書く → Cache の SMB | 書き終えてから読み始める（先に待ち受けない） | 38.9 | 48.9 | 49.7 | 同一 VM |
+| 4c | 対照: Origin の SMB で書く → Origin の SMB | 書き終えてから読み始める（先に待ち受けない） | 15.5 | 15.9 | 17.0 | 同一 VM |
+| 5 | Cache の SMB で書く → Origin の SMB | 書き終えてから読み始める（先に待ち受けない） | 26.0 | 26.3 | 26.8 | 同一 VM |
 | 6 | S3 Access Points（`WINDOWS` の識別情報、ワークグループのローカルユーザー、NTFS）で PutObject → Cache の SMB | 先に待ち受け、ディレクトリ一覧で名前を確かめる | 20 | 25 | 38 | 2 台 |
 
 行 1（Cache の NFS、p50 21.7 ms）と行 1c（Origin の NFS、p50 30.8 ms）の差は、Cache から読むほうが Origin から読むより短かったという観測です。理由は切り分けていません。
@@ -191,21 +192,21 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 
 ### write-back の書き込み時間
 
-条件: 2026-12-18、ONTAP 9.19.1P4D3（Origin）と 9.19.1P5（Cache）、NFSv3 `actimeo=0`、64 B の新しいファイル、並列度 1、n=30、3 つの書き込み先を交互に測定。2 回の測定で同じ傾向でした。表の値は 1 回分です。
+条件: 2026-12-18、ONTAP 9.19.1P4D3（Origin）と 9.19.1P5（Cache）、NFSv3 `actimeo=0`、64 B の新しいファイル、並列度 1、n=30、3 つの書き込み先を交互に測定。2 回の実施で同じ傾向でした。fsync と open から close までの値は 1 回目、「Cache に書いてから Origin で読めるまで」は 1 回だけの実施の値です。
 
 | 測定 | write-back の Cache | write-around の Cache | Origin に直接 |
 |---|---|---|---|
 | fsync が返るまでの p50（ms、範囲） | 9.18（9.01〜10.16） | 4.56（4.41〜4.71） | 4.34（4.13〜4.51） |
-| open から close までの p50（ms） | 約 28 | 約 28 | 記録なし |
+| open から close までの p50（ms） | 約 28 | 約 28 | 約 24 |
 | Cache に書いてから Origin で読めるまでの p50（ms、範囲。タイムアウト 0） | 59.21（57.94〜60.54） | 50.67（49.49〜52.15） | 該当なし |
 
 書いた後にアイドルで待ってから、Origin で最初に取った stat の時間は、30 秒後と 150 秒後が、対照より 8〜12 ms 長く、360 秒後は対照とほぼ同じでした（各遅延 n=2）。反映の周期は決められませんでした。
 
-この条件では、write-back は書き込みの時間を短くしませんでした。fsync は長くなりました。「write-back の fsync は Origin への往復を待たない」という仮説は成り立ちませんでした。パケットは取っていません。書き込みの委任を Origin から取る往復が、write-back では fsync に、write-around では close に現れる、と考えています（未確認）。
+この条件では、write-back は書き込みの時間を短くしませんでした。fsync は長くなりました。「write-back の fsync は Origin への往復を待たない」という仮説は成り立ちませんでした。パケットは取っていません。書き込みの委任（Origin が Cache に、ファイル単位で書き込みの権限を渡す仕組み）を Origin から取る往復が、write-back では fsync に、write-around では close に現れる、と考えています（未確認）。
 
 ### SMB の読み方で変わる値
 
-条件: 2026-12-17、ONTAP 9.18.1P6（Origin）。Cache の SMB を読む側の方法で、値が 12〜22 倍に変わりました。
+条件: 2026-12-17、ONTAP 9.18.1P6（Origin）。Cache の SMB を読む側の方法で、値が変わりました（同じ VM の 466〜548 ms と 39 ms で 12〜14 倍）。
 
 | 待ち受けの方法 | p50（ms） | 範囲（ms） |
 |---|---|---|
@@ -214,7 +215,7 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 | `os.listdir()` で名前が出るのを確かめてから open する | 39 | 22〜49 |
 | `os.listdir()` で名前が出るのを確かめてから open し、書く側を S3 Access Points（2 台）にした | 25 | 20〜38 |
 
-p50 466〜548 ms の方法では、S3 Access Points 経由で書いた場合も、SMB で書いた対照でも同じ広がりでした（n=30）。約 1 秒に広がる分は、Cache での見え方の遅れではなく、存在しない名前を open し続ける読み方で出たものです。原因は、次の節のとおり cifs.ko 側にあります。
+p50 466〜548 ms の方法では、S3 Access Points 経由で書いた場合も、SMB で書いた対照でも同じ広がりでした（n=30）。約 1 秒に広がる分は、Cache での見え方の遅れではなく、存在しない名前を open し続ける読み方で出たものです。広がりの説明は、次の節のとおり cifs.ko 側にあります。
 
 この表の 39 ms と、「測定の値」の表の行 4（p50 48.9 ms）は、別々の測定回で得た値で、同じ条件の再測定ではありません。行 4 は書き終えてから読み始める方法で、39 ms は先に待ち受け、ディレクトリ一覧に名前が出るのを確かめてから読む方法です。
 
@@ -242,9 +243,9 @@ Cache を介さない対照も測りました。書き手を `smbclient put` に
 
 通信量も測りました。存在しない名前を 10 秒間 open し続けると、約 100 万回の open に対して、`/proc/fs/cifs/Stats` の CREATE は 10 回増えただけです（1 秒に 1 回）。同じ区間の tcpdump は 31 行でした。1 回の open は約 9 µs で、サーバーの応答を待っていません。
 
-判定は次のとおりです。原因は、Linux の SMB クライアントである cifs.ko 側にあります。Cache、FlexCache、ONTAP の CIFS サーバーのいずれでもありません。
+判定は次のとおりです。広がりは、Linux の SMB クライアントである cifs.ko が、存在しない名前を 1 秒に 1 回しかサーバーに問い合わせないことで説明できます。サーバー側の寄与がないことまでは示していません。Origin も Cache も ONTAP の CIFS サーバーなので、この対照ではサーバー側の寄与を分離できません。
 
-- 機構: upstream の Linux v6.1 の `fs/cifs/dir.c` にある `cifs_d_revalidate` は、存在しない名前（negative dentry）を固定の 1 秒で再検証し、`actimeo` を参照しません（2026-12-18 に読んだ）。測定した VM のカーネルは Debian 6.1.0-58 で、このソースとの差分は確認していません。
+- 機構: upstream の Linux v6.1 の `fs/cifs/dir.c` にある `cifs_d_revalidate` は、存在しない名前（negative dentry）を固定の 1 秒で再検証し、`actimeo` を参照しません（2026-12-18 に読んだ）。測定した VM のカーネルは Debian 6.1.0-58 で、このソースとの差分は確認していません。読んだソースと VM のカーネルが同じ挙動かは未確認です。
 - 値の形: p50 約 500 ms は、1 秒周期の半分です。値が約 43 ms ずつ増えて折り返す形は、書き手の周期（約 3.04 秒）と待ち受けの周期（1 秒）の位相のずれで説明できます。書き手の周期を変えた確認はしていません。
 - 回避: Cache への反映は、`listdir` か `smbclient` で待てば、数十 ms で見えます。
 
@@ -277,10 +278,12 @@ Cache を介さない対照も測りました。書き手を `smbclient put` に
 | GCNV の ONTAP のノードまでの往復時間 | 技術的に難しい | GCNV の NAS 用 LIF が ICMP に応答しません。TCP の接続時間は、ONTAP のノードまでの往復ではない可能性があります |
 | 遠隔拠点やより高い遅延での値 | 範囲外 | AWS と Google Cloud がどちらも東京の組での、1 回の測定です |
 | 並列度を上げたとき、大きなファイルのとき、スループット | 範囲外 | 並列度 1、64 B のファイルです。スループットは [Issue #252](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/252) で追跡しています |
-| write-back での、大きなファイル、同じファイルへの繰り返しの書き込み、並列度、SMB、障害時の未反映データ | 範囲外 | write-back の測定は、64 B の新しいファイルを NFS で 1 つずつ書く条件だけです |
+| write-back での、大きなファイル、同じファイルへの繰り返しの書き込み、並列度、SMB | 時間 | write-back の測定は、64 B の新しいファイルを NFS で 1 つずつ書く条件だけです |
+| write-back の Cache に障害が起きたときの未反映データ | 範囲外 | データを失う操作のため、実行していません |
 | `actimeo` を既定値にした NFS、`actimeo=0` 以外のマウントオプションでの NFS | 範囲外 | NFS は `actimeo=0` だけです。[Issue #254](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/254) で追跡しています。SMB の約 1 秒の広がりは、`actimeo=0`、`noserverino`、`nosharesock` を試しても変わりませんでした |
 | SMB の書き手の周期を変えた位相の確認、`closetimeo` などほかの SMB のマウントオプション | 時間 | 約 1 秒の広がりの形の説明は、周期を変えた確認をしていません |
-| 認証なしのクラスタピアを、`cluster peer modify -auth-status-admin use-authentication` で認証ありに変える操作 | 範囲外 | 両側に同じパスフレーズを置く操作が要るため、実行していません |
+| 約 1 秒の広がりに、ONTAP の CIFS サーバー側の寄与がないこと | 時間 | Origin も Cache も ONTAP の CIFS サーバーで、待ち受けの方法を変えた対照ではサーバー側を分離できません |
+| 認証なしのクラスタピアを、`cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` で認証ありに変える操作 | 範囲外 | 両側に同じパスフレーズを置く操作が要るため、実行していません |
 | ONTAP から作った SVM ピアが、AWS の describe に現れる条件 | 時間 | 約 3 分の観察では現れませんでした |
 | Cache 側の FPolicy・監査 | 範囲外 | [Issue #240](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/240) で追跡しています |
 | Active Directory 参加の SMB | 範囲外 | workgroup のローカルユーザーの NTLM だけです |
