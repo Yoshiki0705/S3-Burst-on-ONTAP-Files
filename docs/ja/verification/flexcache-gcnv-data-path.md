@@ -3,7 +3,7 @@
 🌐 [日本語](flexcache-gcnv-data-path.md) | [English](../../en/verification/flexcache-gcnv-data-path.md) | [🏠 リポジトリトップ](../../../README.md)
 <!-- lang-switcher:end -->
 
-Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
+Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。p50 は、30 回の測定値を小さい順に並べた中央の値です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
 
 FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で見える時間](flexcache-s3ap-visibility.md)にあります。接続経路、クライアント、読み方が違うため、値は同じ表に並べず、リンクだけを張っています。
 
@@ -15,33 +15,28 @@ FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で
 |---|---|
 | Origin への書き込みが Cache で読めるまでの時間 | Origin への書き込みが Cache で、NFS と SMB のどちらでも数十 ms で見えました（NFS で p50 21.7 ms、SMB で p50 48.9 ms。行 1、行 4） |
 | S3 Access Points で書いたオブジェクトが Cache で見えるまでの時間 | Cache の NFS で p50 12.5 ms（UNIX の root）、Cache の SMB で p50 25 ms（`WINDOWS` の識別情報）（行 3、行 6） |
-| Cache に書いたとき | Origin に転送され、Origin の NFS で p50 34.5 ms、SMB で p50 26.3 ms で読めた（行 2、行 5） |
+| Cache に書いたときに、Origin で読めるまでの時間 | Origin に転送され、Origin の NFS で p50 34.5 ms、SMB で p50 26.3 ms で読めた（行 2、行 5） |
 | SMB の値を引用するとき | Cache の SMB を読む方法で、p50 は 25〜548 ms の範囲で変わる。読み方を併記する |
 | この構成を組むとき | 順序と前提は「設計時の考慮事項」、つまずいた点は「つまずきと回避」 |
 | ここに書いていない条件の値 | 「測定していないこと」の表のとおり、この測定では答えられない |
 
 ## 設計時の考慮事項
 
-この構成を組むときに、先に決めておく項目です。どれも 1 回の測定で得た事実です。
+この構成を組むときに、先に決めておく項目です。測定で確かめた項目と、GCNV のドキュメントの記述に基づく項目があり、後者は行の中に出典を書きました。
 
 ### 構築の順序と前提
 
 | 項目 | 内容 |
 |---|---|
-| ピアリングを作る順序 | プライベート サービス アクセス（範囲は /20）→ ストレージ プール（ONTAP モード）→ HA VPN（ゲートウェイ、ピア ゲートウェイ、Cloud Router、トンネル 4 本、BGP）→ Cloud Router のカスタム アドバタイズにプライベート サービス アクセスの範囲を追加 → ピアリング |
+| 構築の順序（ピアリングは最後） | プライベート サービス アクセス（範囲は /20）→ ストレージ プール（ONTAP モード）→ HA VPN（ゲートウェイ、ピア ゲートウェイ、Cloud Router、トンネル 4 本、BGP）→ Cloud Router のカスタム アドバタイズにプライベート サービス アクセスの範囲を追加 → ピアリング |
 | クラスタピアのパスフレーズ | AWS が発行する値ではない。AWS 側には Secrets Manager のシークレットの ARN（`PassphraseSecretArn`）で渡し、同じ値を Google の Secret Manager にも置いた。GCNV 側の `-generate-passphrase` は 1 時間で失効し、値が画面に出るため採らなかった |
-| AWS 側のピアの作成手段 | AWS 側のクラスタピアと SVM ピアは、AWS の API（`create-cluster-peer` と `create-storage-virtual-machine-peer`）で作成でき、GCNV と組めた。ONTAP の CLI には入っていない。コンソールと CloudFormation での作成は試していない。ONTAP REST は、認証のないピアを許可する設定の変更と、削除前の確認にだけ使った |
+| AWS 側のピアの作成手段 | AWS 側のクラスタピアと SVM ピアは、AWS の API（`create-cluster-peer` と `create-storage-virtual-machine-peer`）で作成でき、GCNV と組めた。ONTAP の CLI では作っていない。コンソールと CloudFormation での作成は試していない。ONTAP REST は、認証のないピアを許可する設定の変更と、削除前の確認にだけ使った |
 | GCNV 側のピアの作成手段 | ONTAP REST（Google のプロキシ API）で作成する。理由は「つまずきと回避」の `cluster peer create` の行 |
 | Cache（FlexCache）の最小サイズ | GCNV 側で 100 GB。これを下回るとジョブが失敗し、エラーに最小値が出る |
 | Origin の atime 更新 | GCNV のドキュメントが、Origin 側で無効にすることを要求している。元から無効だったのは UNIX ボリューム。新しい NTFS ボリュームでは、`volume modify -atime-update false` を実行して無効にした |
 | GCNV の SVM のエクスポートポリシー | 既定ではルールが 0 件。NFS で読むには、クライアントの範囲を許可するルールを足す |
 | SMB の構成 | GCNV の ONTAP モードで、workgroup モードの CIFS サーバー、ローカルユーザー、共有を、REST プロキシ経由で作れた。1 つの SVM に作れる CIFS サーバーは 1 つで、2 つ目は ONTAP のエラーになった。Origin と Cache のどちらも、workgroup のローカルユーザーの NTLM で、Active Directory なしでマウントできた |
 | FSx for ONTAP 側の S3 Access Points | `WINDOWS` の識別情報（ワークグループのローカルユーザー）でアクセスポイントを作成でき、NTFS ボリュームに PutObject できた。FSx for ONTAP の REST でローカルユーザーを扱うパスは `/api/protocols/cifs/local-users` |
-
-### 観測した動作
-
-| 項目 | 内容 |
-|---|---|
 | Cache への書き込み | write-around（Origin に転送されて確定）で動いた |
 | NTFS の Origin の Cache のセキュリティスタイル | `ntfs` になった（GCNV を Cache、FSx for ONTAP を Origin とする組み合わせで 1 回観測）。FSx for ONTAP どうしの観測は[継承の検証記録](flexcache-security-style-inheritance.md)にある |
 
@@ -96,7 +91,7 @@ FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で
 
 ### SMB の読み方で変わる値
 
-Cache の SMB を読む側の方法で、値が 1 桁変わりました。
+Cache の SMB を読む側の方法で、値が 12〜22 倍に変わりました。
 
 | 待ち受けの方法 | p50（ms） | 範囲（ms） |
 |---|---|---|
