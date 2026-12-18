@@ -68,7 +68,7 @@ p50 466〜548 ms の方法では、S3 Access Points 経由で書いた場合も�
 | 1 | 順序は、プライベート サービス アクセス（範囲は /20）→ ストレージ プール（ONTAP モード）→ HA VPN（ゲートウェイ、ピア ゲートウェイ、Cloud Router、トンネル 4 本、BGP）→ Cloud Router のカスタム アドバタイズにプライベート サービス アクセスの範囲を追加 → ピアリング |
 | 2 | クラスタピアのパスフレーズは AWS が発行する値ではない。AWS には Secrets Manager のシークレットの ARN（`PassphraseSecretArn`）を渡し、同じ値を Google の Secret Manager にも置いた。GCNV 側の `-generate-passphrase` は 1 時間で失効し、値が画面に出るため採らなかった |
 | 3 | GCNV 側のクラスタピアは、CLI プロキシの `cluster peer create` が対話入力を要するため使えず、ONTAP REST（Google のプロキシ API）で作った。REST の本文は `{"body": {...}}` で包み、応答も `body` で包まれて返る。`fields=` に ONTAP のパスを渡すと 400 になる |
-| 4 | AWS 側の SVM ピアの API の State が INITIATED のまま残った。ONTAP（FSx for ONTAP の REST と、GCNV の `vserver peer show`）では peered だった。原因は確認していない（1 回観測） |
+| 4 | AWS 側の SVM ピアの API の State は、作成後しばらく INITIATED だった。その間も ONTAP（FSx for ONTAP の REST と、GCNV の `vserver peer show`）では peered だった。同日の後に、FSx for ONTAP のコンソールでは PEERED と表示された。INITIATED から PEERED に変わるまでの時間は測っていない（1 回観測） |
 | 5 | GCNV 側の Cache（FlexCache）の最小サイズは 100 GB。20 GB ではジョブが失敗し、エラーに最小値が出る。失敗したボリューム名は 180 秒間は再利用できない |
 | 6 | GCNV の SVM の既定のエクスポートポリシーはルールが 0 件。NFS で読むには、クライアントの範囲を許可するルールを足す |
 | 7 | NAS 用の LIF は、名前が `ilbnas` のもの。名前が `san` の LIF に NFS でマウントすると、応答が返らずに止まる |
