@@ -14,7 +14,7 @@ and Google Cloud over HA VPN. It measures when a write to the Origin becomes rea
 It also measures the ways to create the peers, write-back on the Cache, the cause of the spread in values when waiting over SMB, and the round-trip time from the client to each LIF.
 
 FlexCache is an ONTAP feature that keeps a cached copy of a remote
-volume's data (the Origin) in a nearby volume (the Cache). p50 is the median of the 30 measurements. A LIF is the network endpoint (a logical interface with an IP address) that an SVM presents to clients. fsync is the operating system call that commits written data to storage.
+volume's data (the Origin) in a nearby volume (the Cache). p50 is the median of the 30 measurements. A LIF is the network endpoint (a logical interface with an IP address) that an SVM presents to clients. fsync is the operating system call that commits written data to storage. An SVM is an ONTAP storage virtual machine, and a cluster peer and an SVM peer are the relationships between two ONTAP clusters and between two SVMs. Write-around forwards a write on the Cache to the Origin and commits it there (the default); write-back accepts it on the Cache first. cifs.ko is the SMB client of the Linux kernel.
 
 This combination is not among the FlexCache supported configurations in the AWS documentation. It is
 written for readers considering FlexCache across AWS and Google Cloud, and keeps what worked on real
@@ -28,15 +28,15 @@ page is linked only.
 
 ## Conclusion
 
-The values below come from FSx for ONTAP in AWS ap-northeast-1 as the Origin and GCNV in Google Cloud asia-northeast1 as the Cache, joined by HA VPN. Each value was observed in one run on one of two measurement days. 64 B files, concurrency 1, and n=30 are common to all of them. The dates and ONTAP versions are split in the "Measurement conditions" table. Dates are in Japan time. The values are not generalized.
+The values below come from FSx for ONTAP in AWS ap-northeast-1 as the Origin and GCNV in Google Cloud asia-northeast1 as the Cache, joined by HA VPN. Each value was observed in one run on one of two measurement days. 64 B files, concurrency 1, and n=30 are common to all of them. The dates and ONTAP versions are split in the "Measurement conditions" table. Dates are in Japan time, except that the 2026-12-17 measurement did not record its time basis. The values are not generalized.
 
 | What you want to know | Answer |
 |---|---|
-| Time for a write to the Origin to become readable on the Cache | p50 21.7 ms over NFS and p50 48.9 ms over SMB (row 1, row 4; 2026-12-17). Both are tens of ms |
-| Time for an object written through S3 Access Points to become visible on the Cache | p50 12.5 ms over Cache NFS (UNIX root) and p50 25 ms over Cache SMB (`WINDOWS` identity) (row 3, row 6; 2026-12-17) |
-| Time for a write to the Cache to become readable on the Origin | The write was forwarded to the Origin and read there at p50 34.5 ms over NFS and p50 26.3 ms over SMB (row 2, row 5; 2026-12-17) |
+| Time for a write to the Origin to become readable on the Cache | p50 21.7 ms over NFS and p50 48.9 ms over SMB (rows 1 and 4 of "Measured values"; 2026-12-17). Both are tens of ms |
+| Time for an object written through S3 Access Points to become visible on the Cache | p50 12.5 ms over Cache NFS (UNIX root) and p50 25 ms over Cache SMB (`WINDOWS` identity) (rows 3 and 6 of "Measured values"; 2026-12-17) |
+| Time for a write to the Cache to become readable on the Origin | The write was forwarded to the Origin and read there at p50 34.5 ms over NFS and p50 26.3 ms over SMB (rows 2 and 5 of "Measured values"; 2026-12-17) |
 | When you quote an SMB value | p50 changes with the read method: 25 to 548 ms on 2026-12-17 and 37 to 532 ms on 2026-12-18. Quote the read method with the value |
-| Why SMB spreads to about one second | Explained by the Linux SMB client (cifs.ko) re-checking a name that does not exist only once per second. A server-side contribution of zero was not shown. Changing the mount options did not change it (2026-12-18) |
+| Why SMB spreads to about one second | Explained by the Linux SMB client (cifs.ko) re-checking a name that does not exist only once per second. The measurements cannot rule out a contribution from the server side. Changing the mount options did not change it (2026-12-18) |
 | Whether write-back on the Cache shortens writes | It did not (writing 64 B new files one at a time). The p50 until fsync returned was 9.18 ms with write-back and 4.56 ms with write-around (2026-12-18) |
 | How to create the AWS-side peers | The AWS API, the console, and CloudFormation each created them and paired with GCNV. The SVM peer needed approval on the GCNV side. The differences are in "Comparison of peer creation paths" (2026-12-18) |
 | Unauthenticated cluster peers | Only the ONTAP CLI could create one. The AWS API and CloudFormation failed when `PassphraseSecretArn` was omitted. The order for going back is in "Unauthenticated cluster peers and returning to required authentication" (the 0:00 hour of 2026-12-19 Japan time; 12-18 in UTC) |
@@ -84,8 +84,8 @@ The possible values are `ALL`, `NONE`, and `SPECIFIED`. `SPECIFIED` requires `Al
 
 | `AllowedSvmMode` | SVM peer created from the FSx for ONTAP side with the AWS API | SVM peer created from the GCNV side with ONTAP |
 |---|---|---|
-| `ALL` | Created | peered in about 10 seconds (no approval) |
-| `SPECIFIED` (includes the FSx for ONTAP SVM) | Created | peered in about 7 seconds (no approval) |
+| `ALL` | Created | Peered in about 10 seconds (no approval) |
+| `SPECIFIED` (includes the FSx for ONTAP SVM) | Created | Peered in about 7 seconds (no approval) |
 | `NONE` | Created | Stayed initiated on the GCNV side and pending on the FSx for ONTAP side. No rejection error appeared |
 | `SPECIFIED` (does not include the FSx for ONTAP SVM) | Created | Stayed initiated on the GCNV side and pending on the FSx for ONTAP side. No rejection error appeared |
 
@@ -93,33 +93,33 @@ The possible values are `ALL`, `NONE`, and `SPECIFIED`. `SPECIFIED` requires `Al
 
 ### Unauthenticated cluster peers and returning to required authentication
 
-An unauthenticated cluster peer can be created only when `is-unauthenticated-access-permitted` of `cluster peer policy` is true. Before the measurement it was false on both FSx for ONTAP and GCNV (`is-unencrypted-access-permitted` was true), and FSx for ONTAP had four cluster peers, all using authentication. This measurement was in the 0:00 hour of 2026-12-19 Japan time (12-18 in UTC). The result of each path (once each) was as follows.
+An unauthenticated cluster peer can be created only when `is-unauthenticated-access-permitted` of `cluster peer policy` (the peer authentication setting from here on) is true. Before the measurement it was false on both FSx for ONTAP and GCNV (`is-unencrypted-access-permitted` was true), and FSx for ONTAP had four cluster peers, all using authentication. This measurement was in the 0:00 hour of 2026-12-19 Japan time (12-18 in UTC). The result of each path (once each) was as follows.
 
 | Path | Could it create an unauthenticated cluster peer? |
 |---|---|
-| ONTAP CLI (ONTAP REST for FSx for ONTAP, the CLI proxy for GCNV) with `-no-authentication true` | Yes. It is rejected while the policy is false, so the policy has to be set to true on both sides |
+| ONTAP CLI (ONTAP REST for FSx for ONTAP, the CLI proxy for GCNV) with `-no-authentication true` | Yes. It is rejected while the peer authentication setting is false, so it has to be set to true on both sides |
 | AWS API | Omitting `PassphraseSecretArn` was rejected by the SDK (boto3) before sending, with `ParamValidationError`. With the SDK validation turned off, the service returned `BadRequest: ... Member must not be null` |
 | CloudFormation | Omitting `PassphraseSecretArn` ended in CREATE_FAILED in 4 seconds (the reference reads it as optional) |
 | GCNV REST | When the authentication fields are omitted, ONTAP generates a passphrase. Specifying `authentication.in_use=none` returns 400 |
 
 For an unauthenticated peer, `AuthenticationStatus` in the AWS API has neither State nor InUse, and `AllowedSvmMode` is null. It took 1 to 2 minutes to appear in the AWS API (observed once).
 
-Setting the policy back to false is rejected while any unauthenticated cluster peer remains. The only condition for the rejection was whether an unauthenticated cluster peer remained. The order for returning is the following four steps (once each).
+Setting the peer authentication setting back to false is rejected while any unauthenticated cluster peer remains. The only condition for the rejection was whether an unauthenticated cluster peer remained. The order for returning is the following four steps (once each).
 
 1. Delete the Cache (unmount, offline, delete).
 2. Delete the SVM peer with the AWS API (about 30 seconds).
 3. Delete the unauthenticated cluster peer with the AWS API (10 seconds).
-4. Set the policy of FSx for ONTAP back to false. This succeeded.
+4. Set the peer authentication setting of FSx for ONTAP back to false. This succeeded.
 
-After steps 1 and 2 it was still rejected. The policy on the GCNV side was rejected with the same message while an unauthenticated peer remained, and it could be set back to false after the GCNV-side peer was deleted through REST. The other path the rejection message points to (changing the peer to use authentication with `cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication`) was not run. The policy was set back to its original value (false) after the measurement.
+After steps 1 and 2 it was still rejected. The peer authentication setting on the GCNV side was rejected with the same message while an unauthenticated peer remained, and it could be set back to false after the GCNV-side peer was deleted through REST. The other path the rejection message points to (changing the peer to use authentication with `cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication`) was not run. The peer authentication setting was set back to its original value (false) after the measurement.
 
 ### Requirements and creation of write-back
 
-A Cache with write-back accepts writes on the Cache before they are committed on the Origin. The following comes from the ONTAP documentation and from creating it on GCNV. The sources are the docs.netapp.com FlexCache write-back [overview](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-overview.html) and [enablement procedure](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-writeback-enable-task.html) (read in full on 2026-12-18), and the [guidelines](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-guidelines.html), [architecture](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-architecture.html), and [prerequisites](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-prerequisites.html) pages (read in full on 2026-12-19).
+A Cache with write-back accepts writes on the Cache before they are committed on the Origin. The following comes from the ONTAP documentation and from creating it on GCNV. The sources are the docs.netapp.com FlexCache write-back [overview](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-overview.html) and [enablement procedure](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-writeback-enable-task.html), [guidelines](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-guidelines.html), [architecture](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-architecture.html), and [prerequisites](https://docs.netapp.com/us-en/ontap/flexcache-writeback/flexcache-write-back-prerequisites.html) pages. I read all five in full on 2026-12-18 and 2026-12-19 (the day of each page was not recorded).
 
 | Item | Content |
 |---|---|
-| Requirements | ONTAP 9.15.1 or later (overview). advanced privilege is required. Enable it with `-is-writeback-enabled true` at creation, or with `volume flexcache config modify`. Disable it before deleting (enablement procedure) |
+| Requirements | ONTAP 9.15.1 or later (overview). The advanced privilege is required. Enable it with `-is-writeback-enabled true` at creation, or with `volume flexcache config modify`. Disable it before deleting (enablement procedure) |
 | Version recommendation | ONTAP 9.15.1 is not recommended for production workloads. ONTAP 9.17.1P1 or later is recommended on both the Origin and the Cache (prerequisites, guidelines) |
 | When it falls back to write-around automatically | When the free space of the Origin volume drops to 20% or less, it switches to write-around automatically (guidelines) |
 | Propagation over NFSv3 | The data is propagated to the Origin when another Cache accesses it, or when the file has been idle for 2 minutes or more (up to 5 minutes) (architecture) |
@@ -139,14 +139,14 @@ Delete the Cache, the SVM peer, and the cluster peer in this order (2026-12-18).
 |---|---|---|
 | `cluster peer create` cannot be used through the CLI proxy on the GCNV side | `cluster peer create` needs interactive input | Created it with ONTAP REST (Google's proxy API) |
 | The REST proxy returns 400 | An ONTAP path was passed in `fields=` | Do not pass an ONTAP path in `fields=`. Wrap the REST body in `{"body": {...}}`; the response also comes back wrapped in `body` |
-| The State of the SVM peer in the AWS API stays INITIATED for a while after creation | Not confirmed | During that time ONTAP (the FSx for ONTAP REST, and `vserver peer show` on GCNV) showed peered. Later the same day, the FSx for ONTAP console showed PEERED. The time from INITIATED to PEERED was not measured (observed once) |
-| An SVM peer created from ONTAP does not appear in the AWS describe | Not confirmed | An SVM peer created from the GCNV side with ONTAP did not appear in the AWS describe after about 3 minutes of watching. To check the state from the AWS side, create it with the AWS API |
+| The State of the SVM peer in the AWS API stays INITIATED for a while after creation | Not confirmed | During that time ONTAP (the FSx for ONTAP REST, and `vserver peer show` on GCNV) showed peered. The FSx for ONTAP console showed PEERED. The time from INITIATED to PEERED was not measured (observed once) |
+| An SVM peer created from ONTAP does not appear in the AWS describe | Not confirmed | An SVM peer created from the GCNV side with ONTAP did not appear in the AWS describe under the two conditions whose watching time is on record (about 5 minutes and 2 minutes 45 seconds). To check the state from the AWS side, create it with the AWS API |
 | The job to create the Cache failed (20 GB) | Below the 100 GB minimum | Create it at 100 GB or more |
 | A Cache with the same name cannot be created again right after a deletion or a failure | A name that just failed or was just deleted cannot be reused for 180 seconds | Use another name, or wait 180 seconds |
 | Creating a write-back Cache returns `unable to parse command` | The command was not run with advanced privilege | Put `set -privilege advanced;` and one space at the start of the CLI proxy command |
 | Creating a write-back Cache with gcloud returns `INVALID_ARGUMENT` | A pool in ONTAP mode cannot create it with the GCNV Create Volume API | Create it with the CLI proxy ("Requirements and creation of write-back") |
-| Creating an unauthenticated cluster peer is rejected | `cluster peer policy` does not permit unauthenticated access. The error is `Creation of an unauthenticated peering relationship is currently forbidden.` | Set `is-unauthenticated-access-permitted` of the policy to true on both sides |
-| The policy cannot be set back to false | An unauthenticated cluster peer remains. The full text of ONTAP error 4653209 (the two line breaks in the message are written here as spaces) is `Cannot change the policy to require authenticated peering while any unauthenticated relationships exist. Command to list incompatible cluster peer relationships: cluster peer show -auth-status-admin no-authentication Command to authenticate a cluster peer relationship: cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | Delete the unauthenticated cluster peer, then set the policy back to false. The order is in "Unauthenticated cluster peers and returning to required authentication" |
+| Creating an unauthenticated cluster peer is rejected | `cluster peer policy` does not permit unauthenticated access. The error is `Creation of an unauthenticated peering relationship is currently forbidden.` | Set the peer authentication setting (`is-unauthenticated-access-permitted`) to true on both sides |
+| The peer authentication setting cannot be set back to false | An unauthenticated cluster peer remains. The full text of ONTAP error 4653209 (the two line breaks in the message are written here as spaces) is `Cannot change the policy to require authenticated peering while any unauthenticated relationships exist. Command to list incompatible cluster peer relationships: cluster peer show -auth-status-admin no-authentication Command to authenticate a cluster peer relationship: cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | Delete the unauthenticated cluster peer, then set the peer authentication setting back to false. The order is in "Unauthenticated cluster peers and returning to required authentication" |
 | Waiting over SMB gives a p50 of about 500 ms and a range that spreads to about one second | Explained by cifs.ko re-checking a name that does not exist only once per second | Confirm the name with `os.listdir()`, then open. Mount options do not change it ("Cause of the spread to about one second over SMB") |
 | Mounting over NFS against the LIF named `san` stops without a response | Not confirmed | The LIF for NAS is the one named `ilbnas` |
 | `gcloud netapp storage-pools execute` returns 0 items | A Region was passed in `--location` | Pass a zone in `--location` |
@@ -173,7 +173,7 @@ Delete the Cache, the SVM peer, and the cluster peer in this order (2026-12-18).
 | Trials and timeouts | n=30, 0 timeouts | n=30 (the round-trip and peer measurements use the count stated on each row). The write-back measurement had 0 timeouts |
 | What was measured | The time for a write to the Origin to become readable on the Cache. The reverse direction (a write to the Cache, read on the Origin) was also measured | As listed under "Measurements covered" |
 
-Dates are in Japan time. Each value was observed in one run on one of the two days (the TCP connect time and the write-back fsync were run twice, and the write-back table shows the first run). When you compare values from the two dates, check that the ONTAP version of the Origin differs (9.18.1P6 and 9.19.1P4D3).
+Dates are in Japan time, except that the 2026-12-17 measurement did not record its time basis. Each value was observed in one run on one of the two days (the TCP connect time and the write-back fsync were run twice, and the write-back table shows the first run). When you compare values from the two dates, check that the ONTAP version of the Origin differs (9.18.1P6 and 9.19.1P4D3).
 
 ### Measured values
 
@@ -203,11 +203,12 @@ Conditions: 2026-12-18, ONTAP 9.19.1P4D3 (Origin) and 9.19.1P5 (Cache), from the
 | Measurement | Target | n | min (ms) | p50 (ms) | Mean (ms) | max (ms) |
 |---|---|---|---|---|---|---|
 | ICMP ping (0% loss) | NFS LIF of FSx for ONTAP | 100 | 3.721 | Not recorded | 3.950 (mdev 0.205) | 5.780 |
-| ICMP ping | NAS LIF of GCNV | 5 | No response (0 of 5) | | | |
 | TCP 2049 connect and close (first) | NAS LIF of GCNV | 100 | 1.09 | 1.44 | 1.61 | 11.48 |
 | TCP 2049 connect and close (first) | NFS LIF of FSx for ONTAP | 100 | 3.87 | 4.70 | 4.74 | 11.99 |
 | TCP 2049 connect and close (second) | NAS LIF of GCNV | 100 | 1.20 | 1.65 | 1.86 | 7.50 |
 | TCP 2049 connect and close (second) | NFS LIF of FSx for ONTAP | 100 | 3.78 | 4.56 | 4.61 | 11.76 |
+
+The ICMP ping to the NAS LIF of GCNV got no response in 5 attempts.
 
 - Row 1 of "Measured values" (NFS write to the Origin → NFS on the Cache, p50 21.7 ms; ONTAP 9.18.1P6) is about 5.5 times the mean ping to FSx for ONTAP of 3.95 ms (ONTAP 9.19.1P4D3). How many NFS round trips make it up cannot be separated, because packets were not captured.
 - The TCP connect time to the NAS LIF of GCNV was about one third of that to the NFS LIF of FSx for ONTAP. The LIF is named `ilbnas`, which suggests an internal load balancer. If the connection is accepted at a point closer to the VM than the ONTAP node, this value is not the round trip to the ONTAP node. That was not confirmed.
@@ -224,11 +225,11 @@ Conditions: 2026-12-18, ONTAP 9.19.1P4D3 (Origin) and 9.19.1P5 (Cache), NFSv3 `a
 
 After a write, the first stat taken on the Origin after an idle wait took 8 to 12 ms longer than the control at 30 seconds and at 150 seconds, and was about the same as the control at 360 seconds (n=2 per delay). The propagation interval could not be determined.
 
-Under this condition, write-back did not shorten the write time. fsync became longer. The hypothesis that fsync with write-back does not wait for a round trip to the Origin did not hold. Packets were not captured. The expectation is that the round trip to obtain the write delegation (the authority the Origin gives a Cache to write a file) from the Origin appears in fsync with write-back and in close with write-around (not confirmed).
+Under this condition, write-back did not shorten the write time. fsync became longer. I expected fsync with write-back not to wait for a round trip to the Origin, but fsync became longer. Packets were not captured. The expectation is that the round trip to obtain the write delegation (the authority the Origin gives a Cache to write a file) from the Origin appears in fsync with write-back and in close with write-around (not confirmed).
 
 ### How the SMB read method changes the value
 
-Conditions: 2026-12-17, ONTAP 9.18.1P6 (Origin). The method the reader used against the Cache over SMB changed the value (466 to 548 ms against 39 ms on the same VM, 12 to 14 times).
+Conditions: 2026-12-17, ONTAP 9.18.1P6 (Origin). The method the reader used against the Cache over SMB changed the value (466 to 548 ms for the method that keeps opening a name that does not exist, against 39 ms for the method that confirms the name with `os.listdir()`: 12 to 14 times. The 466 to 548 ms range covers the SMB-written control and the S3 Access Points writer).
 
 | Waiting method | p50 (ms) | Range (ms) |
 |---|---|---|
@@ -271,7 +272,7 @@ A control that bypasses the Cache was also measured. With `smbclient put` as the
 
 The traffic was also measured. Opening a name that does not exist for 10 seconds made about 1 million opens, and CREATE in `/proc/fs/cifs/Stats` increased by only 10 (once per second). tcpdump over the same interval showed 31 lines. One open took about 9 µs, so it does not wait for a reply from the server.
 
-The finding is as follows. The spread is explained by cifs.ko, the Linux SMB client, asking the server about a name that does not exist only once per second. A server-side contribution of zero was not shown: the Origin and the Cache are both ONTAP CIFS servers, so this control cannot separate it.
+The finding is as follows. The spread is explained by cifs.ko, the Linux SMB client, asking the server about a name that does not exist only once per second. The measurements cannot rule out a contribution from the server side: the Origin and the Cache are both ONTAP CIFS servers, so this control cannot separate it.
 
 - Mechanism: `cifs_d_revalidate` in `fs/cifs/dir.c` of upstream Linux v6.1 re-validates a name that does not exist (a negative dentry) at a fixed 1 second and does not consult `actimeo` (read on 2026-12-18). The kernel of the measured VM is Debian 6.1.0-58, and the difference from this source was not checked. Whether the source I read and the VM kernel behave the same is not confirmed.
 - Shape of the values: a p50 of about 500 ms is half of a 1-second period. The pattern where the value grows by about 43 ms and wraps can be explained by the phase shift between the writer's period (about 3.04 seconds) and the waiter's period (1 second). A check with a different writer period was not done.
@@ -281,14 +282,15 @@ The finding is as follows. The spread is explained by cifs.ko, the Linux SMB cli
 
 Conditions: 2026-12-18, ONTAP 9.19.1P4D3 (FSx for ONTAP) and 9.19.1P5 (GCNV), `AllowedSvmMode` set to `ALL`, with `PassphraseSecretArn`, once per path.
 
-| Path | Until the create call returned | Until the cluster peer was available with authentication ok | SVM peer: from approval on the GCNV side until PEERED |
+| Path | Until the create call returned | Until the cluster peer was available with authentication ok | SVM peer: from approval on the GCNV side until PEERED was confirmed |
 |---|---|---|---|
-| AWS API | 0.3 seconds | About 10 minutes (after the GCNV side became Available) | Within 6 minutes |
+| AWS API | 0.3 seconds | About 10 minutes (after the GCNV side became Available) | After the approval, INITIATED at 16:43 and PEERED at 16:46 (checks are per minute) |
 | Console | Not recorded | About 3 minutes 49 seconds | 47 seconds |
 | CloudFormation | Not recorded | Within 70 seconds (an upper bound, because checking started late) | About 5 minutes |
 
 - The cause of the variation in time (3 to 10 minutes for the cluster peer, 47 seconds to 5 minutes for the SVM peer) was not confirmed. In the four `AllowedSvmMode` measurements, the cluster peer became available in 10 to 50 seconds. How many seconds after the AWS side the GCNV side was created, and whether a peer had just been deleted, may have an effect, but they were not separated.
-- An SVM peer created from the GCNV side with ONTAP became peered in about 7 to 10 seconds (for `ALL`, and for `SPECIFIED` that includes the SVM).
+- The SVM peer created with the AWS API (Japan time, 2026-12-18) was created at 16:40:17 and approved on the GCNV side at 16:41:36. The State in the AWS API was checked only twice, at 16:43 (INITIATED) and 16:46 (PEERED), so the moment it became PEERED is known only to lie between 16:43 and 16:46. That is within 6 minutes of creation and within 5 minutes of the approval.
+- An SVM peer created from the GCNV side with ONTAP became peered in about 7 to 10 seconds (for `ALL`, and for `SPECIFIED` that includes the SVM). It did not appear in the AWS describe under the two conditions whose watching time is on record (about 5 minutes with `NONE`, and 2 minutes 45 seconds with `SPECIFIED` that includes the SVM).
 - The unauthenticated cluster peer took 1 to 2 minutes from creation to appear in the AWS API. Of the four steps in "Returning to required authentication", deleting the SVM peer took about 30 seconds and deleting the cluster peer took 10 seconds.
 
 ### Clocks of the two VMs
@@ -308,14 +310,14 @@ this error and the difference in the read method column.
 | How many round trips make up one NFS read | Time | The round-trip time from the client to the LIF of FSx for ONTAP was measured. Packets were not captured |
 | The round-trip time to the ONTAP node of GCNV | Technically difficult | The NAS LIF of GCNV does not respond to ICMP. The TCP connect time may not be the round trip to the ONTAP node |
 | Values at a remote site or with higher latency | Out of scope | One measurement with AWS and Google Cloud both in Tokyo |
-| Higher concurrency, large files, throughput | Out of scope | Concurrency 1 and 64 B files. Throughput is tracked in [Issue #252](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/252) |
+| Higher concurrency, large files, throughput | Time | Concurrency 1 and 64 B files. Throughput is tracked in [Issue #252](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/252) |
 | With write-back: large files, repeated writes to the same file, concurrency, SMB | Time | The write-back measurement covers only writing 64 B new files over NFS one at a time |
 | Data not yet propagated when a write-back Cache fails | Out of scope | The operation loses data, so it was not run |
 | NFS with the default `actimeo`, and NFS with mount options other than `actimeo=0` | Out of scope | NFS used `actimeo=0` only. Tracked in [Issue #254](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/254). The spread of about one second over SMB did not change with `actimeo=0`, `noserverino`, or `nosharesock` |
 | A check that changes the SMB writer's period, and other SMB mount options such as `closetimeo` | Time | The explanation of the shape of the spread of about one second was not checked with a different period |
 | That the ONTAP CIFS server contributes nothing to the spread of about one second | Time | The Origin and the Cache are both ONTAP CIFS servers, so the control that changed the waiting method cannot separate the server side |
-| Changing an unauthenticated cluster peer to use authentication with `cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | Out of scope | It needs the same passphrase to be placed on both sides, so it was not run |
-| The condition under which an SVM peer created from ONTAP appears in the AWS describe | Time | It did not appear in about 3 minutes of watching |
+| Changing an unauthenticated cluster peer to use authentication with `cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | Time | It needs the same passphrase to be placed on both sides, so it was not run |
+| The condition under which an SVM peer created from ONTAP appears in the AWS describe | Time | It did not appear under the two conditions whose watching time is on record (about 5 minutes and 2 minutes 45 seconds) |
 | FPolicy and auditing on the Cache | Out of scope | Tracked in [Issue #240](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/240) |
 | SMB joined to Active Directory | Out of scope | NTLM for workgroup local users only |
 | Other Regions, the direction with GCNV as the Origin, SnapMirror | Out of scope | |
