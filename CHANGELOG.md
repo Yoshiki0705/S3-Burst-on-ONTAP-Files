@@ -198,6 +198,15 @@ from what was known.
 
 ### Changed
 
+- **GCNV FlexCache verification record (Japanese and English): server-side and client-side latency defined
+  precisely, and the lag of the AWS API stated from its start point.** Server-side latency is the time from
+  sending a request to receiving its response, excluding waiting inside the client, so it includes the
+  network round trip; the earlier wording "latency on the ONTAP CIFS server side" wrongly excluded it. The
+  record now says that the capture separates server-side from client-side latency but does not split
+  server-side latency into the round trip and ONTAP processing. The AWS API became available 2 min 28 s to
+  11 min 20 s after the GCNV side was created (4 min 22 s to 12 min 19 s after the AWS side was created),
+  not "3 to 12 minutes after ONTAP"; the SVM peer became PEERED 1 min 24 s to 4 min 24 s after the accept.
+
 - **The common cost baseline in `finops-s3-vs-s3ap.md` is defined by three values instead of two
   volumes, and patterns A, B and C are replaced by eight patterns, P1 to P8.** A, B and C fixed a
   monthly read volume and a monthly write volume (20 / 0, 20 / 1 and 40 / 20 TiB). Each new pattern
