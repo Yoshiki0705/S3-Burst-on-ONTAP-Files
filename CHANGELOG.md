@@ -14,6 +14,7 @@ from what was known.
 ## [Unreleased]
 
 ### Added
+
 - **GCNV FlexCache verification record extended with the measurements of 2026-12-19 (one run per
   condition), in Japanese and English.** Authenticated cluster peers through the AWS API, the console
   and CloudFormation; the RPC breakdown of a cold NFS read on the Cache (9 RPCs, response times
