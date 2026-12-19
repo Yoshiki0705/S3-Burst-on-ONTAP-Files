@@ -15,6 +15,19 @@ from what was known.
 
 ### Added
 
+- **GCNV FlexCache verification record extended with the measurements of 2026-12-19 (one run per
+  condition), in Japanese and English.** Authenticated cluster peers through the AWS API, the console
+  and CloudFormation; the RPC breakdown of a cold NFS read on the Cache (9 RPCs, response times
+  totaling p50 18.30 ms); GCNV as the Origin with FSx for ONTAP as the Cache over NFS (p50 49.5 ms);
+  SMB joined to Active Directory with NTLMv2 and Kerberos; the split of the SMB delay into server-side
+  and client-side latency (the interval of about one second appears in client-side latency); reads of
+  10,000 files of 4 KiB at concurrency 1, 8, and 32, with the pool IOPS cap stated beside every Cache
+  value; and a use-case section. **Stage changes:** the rows for the RPC breakdown, concurrency for
+  small-file reads, `actimeo` for reads, the server-side share of the SMB spread, Active Directory
+  SMB, and the direction with GCNV as the Origin leave the not-measured table. The row on data lost
+  when a write-back Cache fails is removed because no source states it. Dates of 2026-12-17 are Japan
+  time.
+
 - **AWS Interconnect – multicloud Region pairs refreshed to AWS's list of 2026-12-06, in the Japanese
   and English cross-cloud connectivity pages.** Azure moves from Preview to GA (three pairs: us-east-1,
   eu-central-1, ap-southeast-2; the us-west-1 pair is gone from the list). Google Cloud gains
