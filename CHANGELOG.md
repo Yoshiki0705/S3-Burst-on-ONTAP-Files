@@ -15,16 +15,16 @@ from what was known.
 
 ### Added
 
-- **GCNV FlexCache verification record extended with the measurements of 2026-12-19 (one run per
+- **Google Cloud NetApp Volumes FlexCache verification record extended with the measurements of 2026-12-19 (one run per
   condition), in Japanese and English.** Authenticated cluster peers through the AWS API, the console
   and CloudFormation; the RPC breakdown of a cold NFS read on the Cache (9 RPCs, response times
-  totaling p50 18.30 ms); GCNV as the Origin with FSx for ONTAP as the Cache over NFS (p50 49.5 ms);
+  totaling p50 18.30 ms); Google Cloud NetApp Volumes as the Origin with FSx for ONTAP as the Cache over NFS (p50 49.5 ms);
   SMB joined to Active Directory with NTLMv2 and Kerberos; the split of the SMB delay into server-side
   and client-side latency (the interval of about one second appears in client-side latency); reads of
   10,000 files of 4 KiB at concurrency 1, 8, and 32, with the pool IOPS cap stated beside every Cache
   value; and a use-case section. **Stage changes:** the rows for the RPC breakdown, concurrency for
   small-file reads, `actimeo` for reads, the server-side share of the SMB spread, Active Directory
-  SMB, and the direction with GCNV as the Origin leave the not-measured table. The row on data lost
+  SMB, and the direction with Google Cloud NetApp Volumes as the Origin leave the not-measured table. The row on data lost
   when a write-back Cache fails is removed because no source states it. Dates of 2026-12-17 are Japan
   time.
 
@@ -198,13 +198,16 @@ from what was known.
 
 ### Changed
 
-- **GCNV FlexCache verification record (Japanese and English): server-side and client-side latency defined
+- **The abbreviation "GCNV" is replaced with the full name "Google Cloud NetApp Volumes" in prose, headings,
+  table cells and captions (Japanese and English).** Google Cloud does not use the abbreviation. File names,
+  URLs, code spans, quoted text and the sentences other repositories cite are unchanged, so no stage or claim moved.
+- **Google Cloud NetApp Volumes FlexCache verification record (Japanese and English): server-side and client-side latency defined
   precisely, and the lag of the AWS API stated from its start point.** Server-side latency is the time from
   sending a request to receiving its response, excluding waiting inside the client, so it includes the
   network round trip; the earlier wording "latency on the ONTAP CIFS server side" wrongly excluded it. The
   record now says that the capture separates server-side from client-side latency but does not split
   server-side latency into the round trip and ONTAP processing. The AWS API became available 2 min 28 s to
-  11 min 20 s after the GCNV side was created (4 min 22 s to 12 min 19 s after the AWS side was created),
+  11 min 20 s after the Google Cloud NetApp Volumes side was created (4 min 22 s to 12 min 19 s after the AWS side was created),
   not "3 to 12 minutes after ONTAP"; the SVM peer became PEERED 1 min 24 s to 4 min 24 s after the accept.
 
 - **The common cost baseline in `finops-s3-vs-s3ap.md` is defined by three values instead of two
