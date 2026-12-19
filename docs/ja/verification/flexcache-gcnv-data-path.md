@@ -4,7 +4,7 @@
 🌐 [日本語](flexcache-gcnv-data-path.md) | [English](../../en/verification/flexcache-gcnv-data-path.md) | [🏠 リポジトリトップ](../../../README.md)
 <!-- lang-switcher:end -->
 
-Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。あわせて、ピアの作成経路、Cache の write-back、SMB で待ち受けたときの値の広がりの原因、クライアントから各 LIF までの往復時間、認証ありのクラスタピア、NFS の読み取りの RPC の内訳、GCNV を Origin とする向き、Active Directory 参加の SMB、SMB の遅延の発生箇所、多数の小さいファイルの読み取りも測りました。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。p50 は、30 回の測定値を小さい順に並べた中央の値です。LIF は、SVM がクライアントに見せるネットワーク上の接続先（IP アドレスを持つ論理インターフェース）です。fsync は、書いたデータをストレージへ確定させる OS の呼び出しです。SVM は ONTAP のストレージ仮想マシン、クラスタピアと SVM ピアは、2 つの ONTAP クラスタと 2 つの SVM の間の接続関係です。write-around は Cache への書き込みを Origin に転送して確定させる既定の動作、write-back は Cache で先に受け付ける動作です。cifs.ko は Linux カーネルの SMB クライアントです。RPC は、NFS のクライアントとサーバーのあいだの 1 回の要求と応答です。ONTAP の CIFS サーバー側で発生する遅延（server-side latency）は、SMB2 の要求を出してから応答を受け取るまでの時間で、ネットワークの往復を含みます。クライアント側で発生する遅延（client-side latency）は、応答を受け取ってから次の要求を出すまでの時間です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
+Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes（GCNV）の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組み、Origin への書き込みが Cache でいつ読めるようになるかを測った記録です。あわせて、ピアの作成経路、Cache の write-back、SMB で待ち受けたときの値の広がりの原因、クライアントから各 LIF までの往復時間、認証ありのクラスタピア、NFS の読み取りの RPC の内訳、GCNV を Origin とする向き、Active Directory 参加の SMB、SMB の遅延の発生箇所、多数の小さいファイルの読み取りも測りました。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。p50 は、30 回の測定値を小さい順に並べた中央の値です。LIF は、SVM がクライアントに見せるネットワーク上の接続先（IP アドレスを持つ論理インターフェース）です。fsync は、書いたデータをストレージへ確定させる OS の呼び出しです。SVM は ONTAP のストレージ仮想マシン、クラスタピアと SVM ピアは、2 つの ONTAP クラスタと 2 つの SVM の間の接続関係です。write-around は Cache への書き込みを Origin に転送して確定させる既定の動作、write-back は Cache で先に受け付ける動作です。cifs.ko は Linux カーネルの SMB クライアントです。RPC は、NFS のクライアントとサーバーのあいだの 1 回の要求と応答です。サーバー側の遅延（server-side latency）は、SMB2 の要求を送ってから応答を受け取るまでの時間のうち、クライアント内部の待ちを除いたもので、ネットワークの往復とサーバーの処理を含みます。クライアント側の遅延（client-side latency）は、応答を受け取ってから次の要求を出すまでの、クライアント内部の待ちです。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。AWS と Google Cloud をまたぐ FlexCache を検討している人に向けて、実機で動いた範囲と、動かすために必要だった設定を残します。
 
 FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で見える時間](flexcache-s3ap-visibility.md)にあります。接続経路、クライアント、読み方が違うため、値は同じ表に並べず、リンクだけを張っています。
 
@@ -18,7 +18,7 @@ FSx for ONTAP どうしの測定は[S3 Access Point の書き込みが Cache で
 | S3 Access Points で書いたオブジェクトが Cache で見えるまでの時間 | Cache の NFS で p50 12.5 ms（UNIX の root）、Cache の SMB で p50 25 ms（`WINDOWS` の識別情報）（「測定の値」の行 3 と行 6。2026-12-17） |
 | Cache に書いたときに、Origin で読めるまでの時間 | Origin に転送され、Origin の NFS で p50 34.5 ms、SMB で p50 26.3 ms で読めた（「測定の値」の行 2 と行 5。2026-12-17） |
 | SMB の値を引用するとき | 読み方で p50 が変わる。2026-12-17 は 25〜548 ms、2026-12-18 は 37〜532 ms、2026-12-19 は 38.0〜550.8 ms（Cache）。読み方を併記する |
-| SMB で約 1 秒に広がる原因 | Linux の SMB クライアント（cifs.ko）が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる。パケットでは、存在しない名前への要求に対する ONTAP の CIFS サーバー側で発生する遅延（server-side latency）は p50 0.39 ms、次の要求を出すまでのクライアント側で発生する遅延（client-side latency）は p50 1,003 ms だった（Cache、n=30、2026-12-19）。マウントオプションを変えても変わらなかった（2026-12-18） |
+| SMB で約 1 秒に広がる原因 | Linux の SMB クライアント（cifs.ko）が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる。パケットでは、存在しない名前への要求を送ってから応答を受け取るまでのサーバー側の遅延（server-side latency。ネットワークの往復と ONTAP の処理を含む）は p50 0.39 ms、応答を受け取ってから次の要求を出すまでのクライアント内部の待ち、つまりクライアント側の遅延（client-side latency）は p50 1,003 ms だった（Cache、n=30、2026-12-19）。マウントオプションを変えても変わらなかった（2026-12-18） |
 | Cache を write-back にすると書き込みは短くなるか | 短くならなかった（64 B の新しいファイルを 1 つずつ書く条件）。fsync が返るまでの p50 は 9.18 ms（write-back）と 4.56 ms（write-around）（2026-12-18） |
 | AWS 側のピアの作成経路 | AWS の API、コンソール、CloudFormation のどれでも作れ、GCNV と組めた。SVM ピアは GCNV 側の承認が要った。違いは「ピアの作成経路の比較」（2026-12-18） |
 | 認証なしのクラスタピア | 作れたのは ONTAP の CLI だけ。AWS の API と CloudFormation は、`PassphraseSecretArn` を省くと失敗した。戻す順序は「認証なしのクラスタピアと認証必須への戻し方」（日本時間 2026-12-19 の 0 時台。UTC では 12-18） |
@@ -175,12 +175,12 @@ Cache、SVM ピア、クラスタピアは、この順に削除します（2026-
 | gcloud で write-back の Cache を作ると `INVALID_ARGUMENT` になる | ONTAP モードのプールには、GCNV の Create Volume API では作れない | CLI プロキシで作る（「write-back の要件と作り方」） |
 | 認証なしのクラスタピアを作ると拒否される | `cluster peer policy` が認証なしのアクセスを許可していない。エラーは `Creation of an unauthenticated peering relationship is currently forbidden.` | 両側のピア認証の設定（`is-unauthenticated-access-permitted`）を true にする |
 | ピア認証の設定を false に戻せない | 認証なしのクラスタピアが残っている。ONTAP エラー 4653209 の全文（文中の 2 つの改行は空白にして 1 行で書く）は `Cannot change the policy to require authenticated peering while any unauthenticated relationships exist. Command to list incompatible cluster peer relationships: cluster peer show -auth-status-admin no-authentication Command to authenticate a cluster peer relationship: cluster peer modify -cluster <cluster-name> -auth-status-admin use-authentication` | 認証なしのクラスタピアを削除してから、ピア認証の設定を false に戻す。順序は「認証なしのクラスタピアと認証必須への戻し方」 |
-| SMB で待ち受けると、p50 が約 500 ms、範囲が約 1 秒に広がる | cifs.ko が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる。パケットでは、この間隔はクライアント側で発生する遅延（client-side latency）に出た（「遅延の発生箇所」） | `os.listdir()` で名前が出るのを確かめてから open する。マウントオプションでは変わらない（「SMB の約 1 秒の広がりの原因」） |
+| SMB で待ち受けると、p50 が約 500 ms、範囲が約 1 秒に広がる | cifs.ko が、存在しない名前を 1 秒ごとにしか確認し直さないことで説明できる。パケットでは、この間隔はクライアント側の遅延（client-side latency）に出た（「遅延の発生箇所」） | `os.listdir()` で名前が出るのを確かめてから open する。マウントオプションでは変わらない（「SMB の約 1 秒の広がりの原因」） |
 | 名前が `san` の LIF に NFS でマウントすると、応答が返らずに止まる | 確認していない | NAS 用の LIF は、名前が `ilbnas` のもの |
 | `gcloud netapp storage-pools execute` が 0 件を返す | `--location` にリージョンを渡した | `--location` にゾーンを渡す |
 | ping が、FSx for ONTAP の NFS 用 LIF と GCNV の NAS 用 LIF のどちらにも通らない（クライアント VM から 5 回、100% 損失。2026-12-17） | FSx for ONTAP 側は、セキュリティグループが ICMP を許可していたのが GCNV のプライベート サービス アクセスの範囲だけで、VM の範囲を許可していなかった | セキュリティグループでクライアント VM の範囲にも ICMP を許可すると、FSx for ONTAP の LIF には通った（2026-12-18、100 回、損失 0%）。GCNV の NAS 用 LIF は、5 回とも応答せず、理由は確認していない。GCNV の LIF までの時間は、TCP 2049 の接続時間で測る |
 | 同じ相手クラスターへの 2 本目のクラスタピアが CREATE_FAILED になる | 1 つのファイルシステムが、同じ相手クラスターに持てるクラスタピアは 1 本だけ（4 秒で失敗） | 既存のピアを先に削除する |
-| ONTAP 側は Available / ok なのに、AWS の API のクラスタピアが available にならない | AWS の API の状態は、ONTAP 側より 3〜12 分遅れて available になった。原因は確認していない | 待ち時間は AWS の API の状態で見積もり、ONTAP 側の状態だけで判断しない |
+| ONTAP 側は Available / ok なのに、AWS の API のクラスタピアが available にならない | AWS の API の状態は、ONTAP 側が Available / ok になった後、GCNV 側の作成から 2 分 28 秒、8 分 30 秒、11 分 20 秒後（AWS 側の作成からは 4 分 22 秒、9 分 37 秒、12 分 19 秒後）に available になった（各 1 回）。原因は確認していない | 待ち時間は AWS の API の状態で見積もり、ONTAP 側の状態だけで判断しない |
 | CloudFormation のスタックが CREATE_COMPLETE でも、ピアは接続できていない | `AWS::FSx::ClusterPeer` の CREATE_COMPLETE は 10 秒台で、相手側のピア作成や available を待たない | スタックの完了を、接続の完了と見なさない |
 | CloudFormation で AWS 側の作成の約 2 秒後に GCNV 側を作ると、両側とも 10 分以上 unavailable / authentication pending のまま | 確認していない（1 回の観測、再現していない） | GCNV 側を削除して作り直すと、約 12 秒後に Available / ok になった |
 | GCNV 側で Origin ボリュームを作ると拒否される | `-aggregate` が必須 | `-aggregate aggr1` を付ける。失敗した名前は 180 秒間は再利用できない |
@@ -305,7 +305,7 @@ Cache を介さない対照も測りました。書き手を `smbclient put` に
 
 通信量も測りました。存在しない名前を 10 秒間 open し続けると、約 100 万回の open に対して、`/proc/fs/cifs/Stats` の CREATE は 10 回増えただけです（1 秒に 1 回）。同じ区間の tcpdump は 31 行でした。1 回の open は約 9 µs で、サーバーの応答を待っていません。
 
-判定は次のとおりです。広がりは、Linux の SMB クライアントである cifs.ko が、存在しない名前を 1 秒に 1 回しかサーバーに問い合わせないことで説明できます。Origin も Cache も ONTAP の CIFS サーバーなので、待ち受けの方法を変えたこの対照だけでは、ONTAP の CIFS サーバー側で発生する遅延（server-side latency）と、クライアント側で発生する遅延（client-side latency）を分けられません。2026-12-19 に取ったパケットでは、存在しない名前への応答の server-side latency が p50 0.39 ms、次の要求を出すまでの client-side latency が p50 1,003 ms でした（「遅延の発生箇所」）。
+判定は次のとおりです。広がりは、Linux の SMB クライアントである cifs.ko が、存在しない名前を 1 秒に 1 回しかサーバーに問い合わせないことで説明できます。Origin も Cache も ONTAP の CIFS サーバーなので、待ち受けの方法を変えたこの対照だけでは、サーバー側の遅延（server-side latency）とクライアント側の遅延（client-side latency）を分けられません（定義は「遅延の発生箇所」）。2026-12-19 に取ったパケットでは、存在しない名前への要求に対するサーバー側の遅延が p50 0.39 ms、次の要求を出すまでのクライアント側の遅延が p50 1,003 ms でした。
 
 - 機構: upstream の Linux v6.1 の `fs/cifs/dir.c` にある `cifs_d_revalidate` は、存在しない名前（negative dentry）を固定の 1 秒で再検証し、`actimeo` を参照しません（2026-12-18 に読んだ）。測定した VM のカーネルは Debian 6.1.0-58 で、このソースとの差分は確認していません。読んだソースと VM のカーネルが同じ挙動かは未確認です。
 - 値の形: p50 約 500 ms は、1 秒周期の半分です。値が約 43 ms ずつ増えて折り返す形は、書き手の周期（約 3.04 秒）と待ち受けの周期（1 秒）の位相のずれで説明できます。書き手の周期を変えた確認はしていません。
@@ -317,12 +317,12 @@ Cache を介さない対照も測りました。書き手を `smbclient put` に
 
 | 経路 | 作成の呼び出しが返るまで | クラスタピアが available、認証 ok になるまで | SVM ピア: GCNV 側で承認してから、PEERED を確認するまで |
 |---|---|---|---|
-| AWS の API | 0.3 秒 | 約 10 分（GCNV 側が Available になった後） | 承認の後、16:43 は INITIATED、16:46 に PEERED（確認は分単位） |
+| AWS の API | 0.3 秒 | 約 10 分（GCNV 側が Available になった後） | 承認（16:41:36）の 1 分 24 秒後（16:43）は INITIATED、4 分 24 秒後（16:46）は PEERED（確認は分単位で、遷移はその間） |
 | コンソール | 記録なし | 約 3 分 49 秒 | 47 秒 |
 | CloudFormation | 記録なし | 70 秒以内（確認の開始が遅れた上限） | 約 5 分 |
 
 - 到達時間のばらつき（クラスタピアの 3〜10 分、SVM ピアの 47 秒〜5 分）の原因は確認していません。`AllowedSvmMode` の 4 回の測定では、クラスタピアが available になるまで 10〜50 秒でした。GCNV 側を AWS 側の何秒後に作ったか、直前にピアを削除したかが影響する可能性はありますが、分けて測っていません。
-- AWS の API の SVM ピア（日本時間 2026-12-18）は、作成が 16:40:17、GCNV 側の承認が 16:41:36 でした。AWS の API で State を確認したのは 16:43（INITIATED）と 16:46（PEERED）の 2 回だけで、PEERED になった時刻は 16:43 から 16:46 の間としか分かりません。作成からは 6 分以内、承認からは 5 分以内です。
+- AWS の API の SVM ピア（日本時間 2026-12-18）は、作成が 16:40:17、GCNV 側の承認が 16:41:36 でした。AWS の API で State を確認したのは 16:43（INITIATED）と 16:46（PEERED）の 2 回だけで、PEERED になった時刻は 16:43 から 16:46 の間としか分かりません。承認からは 1 分 24 秒から 4 分 24 秒後、作成からは 2 分 43 秒から 5 分 43 秒後です。
 - GCNV 側から ONTAP で作った SVM ピアは、約 7〜10 秒で peered になりました（`ALL` と、`SPECIFIED` で SVM を含む場合）。AWS の describe には、観察時間が記録にある 2 条件（`NONE` で約 5 分、`SPECIFIED` で SVM を含む場合に 2 分 45 秒）で現れませんでした。
 - 認証なしのクラスタピアは、作成から AWS の API に現れるまで 1〜2 分でした。「認証必須への戻し方」の 4 段のうち、SVM ピアの削除は約 30 秒、クラスタピアの削除は 10 秒でした。
 
@@ -341,7 +341,7 @@ Cache を介さない対照も測りました。書き手を `smbclient put` に
 - SVM ピアは、GCNV 側の accept（12:41:07）から、ONTAP 側が peered になるまで約 6 秒でした（12:41:13 の確認）。AWS の API が PEERED を返したのは、accept の約 13 分 40 秒後（1 回目）と約 10 分 54 秒後（2 回目）でした（10 秒間隔の確認）。
 - AWS の API の状態が available になるまでの 4〜12 分の幅の原因と、AWS の API の状態更新の間隔は、公開文書で確認していません。ONTAP 側は、3 回とも GCNV 側の作成の 8〜12 秒後の確認で Available / ok でした。
 
-この測定で読み取れるのは、認証ありのクラスタピアが、AWS の API、コンソール、CloudFormation のどれでも作れたこと、GCNV 側は REST なら作れたこと、AWS 側の状態表示が ONTAP 側より 3〜12 分遅れて available になったことです。遅れの原因、他のリージョンや他のファイルシステムでの時間、シークレットのポリシーが無いときの挙動は、この測定では分かりません。
+この測定で読み取れるのは、認証ありのクラスタピアが、AWS の API、コンソール、CloudFormation のどれでも作れたこと、GCNV 側は REST なら作れたこと、AWS 側の状態表示が、ONTAP 側が Available / ok になった後、GCNV 側の作成から 2 分 28 秒から 11 分 20 秒後（AWS 側の作成からは 4 分 22 秒から 12 分 19 秒後）に available になったことです。遅れの原因、他のリージョンや他のファイルシステムでの時間、シークレットのポリシーが無いときの挙動は、この測定では分かりません。
 
 ### NFS 読み取りの RPC の内訳
 
@@ -404,8 +404,8 @@ NTLMv2 で、書き込みが完了してから待ち受けが一致を見るま�
 | (c) smbclient | Origin | 21.2 | 68.0 | 111.5 | 128.8 | 69.0 |
 
 - workgroup（ローカルユーザーの NTLM）と AD（NTLMv2、ドメインユーザー）の p50 の差は、(a) が 550.8 対 501.0、(b) が 39.9 対 42.2、(c) が 46.0 対 41.0 でした。差の向きが条件でそろわず、この測定では認証方式による一貫した差は見えませんでした。同じ条件の繰り返しはしていないので、ばらつきの幅は分かりません。
-- `tshark` の内訳（Cache の NAS 用 LIF への接続のみ）では、(a) の NOT_FOUND の server-side latency は p50 0.40 ms、その後の client-side latency は p50 1,003.57 ms でした（88 件すべて 100 ms 超）。(a) で CREATE が成功する要求の server-side latency は p50 15.37 / p95 26.35 ms（60 件）です。(b) の成功 30,744 件は、server-side latency が p50 0.37 / p95 13.1 ms、client-side latency が p50 0.16 ms でした。
-- (c) の `smbclient` は、呼び出しごとに新しい TCP 接続と SMB2 セッションを作ります（Cache 側 797 接続、NTLMSSP の SESSION_SETUP が 2 往復）。1 接続の最初から最後のフレームまでは p50 14.39 ms（workgroup は 6.08 ms）で、そのうち server-side latency の合計は p50 10.46 ms（workgroup は 2.72 ms）でした。AD 参加で増えた理由は確認していません。ONTAP がドメインコントローラーに問い合わせるためかもしれませんが、未確認です。Origin 側は p50 45.71 ms で、server-side latency の合計は 41.02 ms（workgroup は 45.19 ms と 40.72 ms）でした。
+- `tshark` の内訳（Cache の NAS 用 LIF への接続のみ）では、(a) の NOT_FOUND のサーバー側の遅延は p50 0.40 ms、その後のクライアント側の遅延は p50 1,003.57 ms でした（88 件すべて 100 ms 超）。(a) で CREATE が成功する要求のサーバー側の遅延は p50 15.37 / p95 26.35 ms（60 件）です。(b) の成功 30,744 件は、サーバー側の遅延が p50 0.37 / p95 13.1 ms、クライアント側の遅延が p50 0.16 ms でした。
+- (c) の `smbclient` は、呼び出しごとに新しい TCP 接続と SMB2 セッションを作ります（Cache 側 797 接続、NTLMSSP の SESSION_SETUP が 2 往復）。1 接続の最初から最後のフレームまでは p50 14.39 ms（workgroup は 6.08 ms）で、そのうちサーバー側の遅延の合計は p50 10.46 ms（workgroup は 2.72 ms）でした。AD 参加で増えた理由は確認していません。ONTAP がドメインコントローラーに問い合わせるためかもしれませんが、未確認です。Origin 側は p50 45.71 ms で、サーバー側の遅延の合計は 41.02 ms（workgroup は 45.19 ms と 40.72 ms）でした。
 
 Kerberos は Cache だけで測りました（`/proc/fs/cifs/DebugData` の Security type は Kerberos、Dialect は 0x300）。(c) の `smbclient` は Kerberos を使っていないので実施していません。
 
@@ -414,15 +414,15 @@ Kerberos は Cache だけで測りました（`/proc/fs/cifs/DebugData` の Secu
 | (a) open の再試行 | Cache | 54.9 | 490.8 | 818.1 | 1024.7 |
 | (b) listdir | Cache | 29.0 | 38.0 | 49.0 | 57.5 |
 
-Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、(a) の NOT_FOUND の server-side latency は p50 0.40 / p95 4.09 ms（88 件）、その後の client-side latency は p50 1,003.54 / p95 1,145.44 ms（88 件すべて 100 ms 超）でした。(b) の成功 30,739 件は、server-side latency が p50 0.36 / p95 13.02 ms でした。NTLMv2 の値（(a) が 550.8 ms、(b) が 39.9 ms）と同程度で、認証が Kerberos でも、約 1 秒の間隔と、Cache が Origin から取り寄せる時間は変わりませんでした。
+Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、(a) の NOT_FOUND のサーバー側の遅延は p50 0.40 / p95 4.09 ms（88 件）、その後のクライアント側の遅延は p50 1,003.54 / p95 1,145.44 ms（88 件すべて 100 ms 超）でした。(b) の成功 30,739 件は、サーバー側の遅延が p50 0.36 / p95 13.02 ms でした。NTLMv2 の値（(a) が 550.8 ms、(b) が 39.9 ms）と同程度で、認証が Kerberos でも、約 1 秒の間隔と、Cache が Origin から取り寄せる時間は変わりませんでした。
 
-この測定で読み取れるのは、FSx for ONTAP と GCNV の SVM を同じ AWS Managed Microsoft AD に参加させ、ドメインユーザーで NTLMv2 と Kerberos のどちらでも、Cache と Origin に SMB でマウントできたことです。約 1 秒の間隔は、認証方式が変わっても同じでした。読み取れないことは、AD 参加に必要な最小のポートの集合、Origin 側（FSx for ONTAP）の Kerberos、`smbclient` の Kerberos、AD 参加後に `smbclient` の server-side latency の合計が増える理由、複数ドメインと信頼関係、大きな負荷です。
+この測定で読み取れるのは、FSx for ONTAP と GCNV の SVM を同じ AWS Managed Microsoft AD に参加させ、ドメインユーザーで NTLMv2 と Kerberos のどちらでも、Cache と Origin に SMB でマウントできたことです。約 1 秒の間隔は、認証方式が変わっても同じでした。読み取れないことは、AD 参加に必要な最小のポートの集合、Origin 側（FSx for ONTAP）の Kerberos、`smbclient` の Kerberos、AD 参加後に `smbclient` のサーバー側の遅延の合計が増える理由、複数ドメインと信頼関係、大きな負荷です。
 
 ### 遅延の発生箇所
 
 条件: 2026-12-19 の 13:22:52〜13:32、各条件 n=30、1 回の実施。Origin は FSx for ONTAP の NTFS ボリューム（workgroup の CIFS サーバー、ローカルユーザー、AD なし）、Cache は GCNV の FlexCache（セキュリティスタイル ntfs、workgroup の CIFS）です。VM から cifs.ko（`vers=3.0,cache=none`。マウントの表示は既定の `actimeo=1,closetimeo=1`）で、書き手は cifs.ko で 64 B を 3 秒間隔で書きました。待ち受けは、2026-12-17 と 2026-12-18 と同じ 3 つです。(a) 存在しない名前の open を繰り返す、(b) `os.listdir()` に名前が出てから open する、(c) `smbclient` の `ls` を繰り返す。`tcpdump`（`tcp port 445`）を条件ごとに取り、`tshark` で SMB2 を解析しました。
 
-遅延は 2 つに分けて測りました。ONTAP の CIFS サーバー側で発生する遅延（server-side latency）は、SMB2 の要求から応答までの時間で、ONTAP の CIFS サーバーの処理とネットワークの往復を含みます。VM のパケット取得点から見た値です。クライアント側で発生する遅延（client-side latency）は、応答から次の要求までの間隔で、VM の cifs.ko、smbclient、Python で発生する待ちです。
+遅延は 2 つに分けて測りました。サーバー側の遅延（server-side latency）は、VM のパケット取得点で、SMB2 の要求を送ってから応答を受け取るまでの時間のうち、クライアント内部の待ちを除いたものです。ネットワークの往復と ONTAP の CIFS サーバーの処理を含みます。クライアント側の遅延（client-side latency）は、応答を受け取ってから次の要求を出すまでの、クライアント内部の待ちで、VM の cifs.ko、smbclient、Python で発生します。この取得で分けられるのは、この 2 つです。サーバー側の遅延に含まれるネットワークの往復と ONTAP の処理は、この取得では分けていません。
 
 書き込みの完了から、待ち受けが一致を見るまでの時間は次のとおりです。
 
@@ -437,7 +437,7 @@ Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、
 
 要求ごとの時間は次のとおりです（読み取り側の接続）。Cache の条件は、Cache の NAS 用 LIF への接続だけを抽出しました。Origin の条件は、書き手と読み取りが同じ接続で、書き手の要求約 60 件が混ざります。
 
-| 条件 | 要求 | server-side latency p50 / p95 / p99（ms） | 件数 | client-side latency p50 / p95 / p99（ms） |
+| 条件 | 要求 | サーバー側の遅延 p50 / p95 / p99（ms） | 件数 | クライアント側の遅延 p50 / p95 / p99（ms） |
 |---|---|---|---|---|
 | Cache (a) | CREATE が NOT_FOUND | 0.39 / 4.08 / 4.13 | 88 | 1003.4 / 1154.8 / 1189.5（88 件すべて 100 ms 超） |
 | Cache (a) | CREATE が成功 | 13.12 / 27.13 / 31.77 | 60 | 0.26 / 0.41 / 0.42 |
@@ -448,13 +448,13 @@ Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、
 | Origin (b) | CREATE が成功 | 3.65 / 4.00 / 4.15 | 7,881 | 0.24 / 0.34 / 0.41 |
 | Origin (c) | CREATE が成功 | 3.73 / 4.05 / 4.41 | 1,088 | 0.19 / 0.27 / 0.32 |
 
-(c) の `smbclient` は、呼び出しごとに新しい TCP 接続と SMB2 セッションを作ります（Cache 側 864 接続、1 接続あたりの SMB2 フレームは p50 22）。1 回の呼び出しの最初から最後のフレームまでは、Cache が p50 6.08 / p95 23.28 ms（うち server-side latency の合計が 2.72 / 6.91 ms、残りが 3.35 / 4.33 ms）、Origin が p50 45.19 / p95 48.22 ms（server-side latency の合計が 40.72 / 43.33 ms、残りが 4.52 / 5.19 ms）でした。
+(c) の `smbclient` は、呼び出しごとに新しい TCP 接続と SMB2 セッションを作ります（Cache 側 864 接続、1 接続あたりの SMB2 フレームは p50 22）。1 回の呼び出しの最初から最後のフレームまでは、Cache が p50 6.08 / p95 23.28 ms（うちサーバー側の遅延の合計が 2.72 / 6.91 ms、残りが 3.35 / 4.33 ms）、Origin が p50 45.19 / p95 48.22 ms（サーバー側の遅延の合計が 40.72 / 43.33 ms、残りが 4.52 / 5.19 ms）でした。
 
 この測定で読み取れるのは次の 3 点です。
 
-- (a) の Cache で、名前が見つからない CREATE への応答は p50 0.39 ms と短く、その後、cifs.ko が次の要求を出すまでに約 1 秒（p50 1,003 ms）空きました。この間、ONTAP の CIFS サーバーには要求が送られていません。検出時間の 0〜1 秒の広がり（min 36.7、p50 501、max 1011 ms）は、この間隔に対応します。約 1 秒は、server-side latency ではなく client-side latency に出ました。
-- NOT_FOUND の server-side latency は、Cache（p50 0.39 ms）が Origin（p50 3.56 ms）より短い値でした。VM は Cache（GCNV）と同じ Google Cloud のリージョンにあり、Origin（FSx for ONTAP）は VPN の先にあるので、往復時間の差と符合します（2026-12-19 の測定の開始時の ping は 3.2〜5.6 ms。回数は記録していません）。
-- Cache で CREATE が成功する要求（書き込み後の初回）の server-side latency は p50 13.12 ms で、(b) の p95 13.32 ms も同じ水準です。Cache が Origin に問い合わせた時間を含むと推定されますが、Cache と Origin の通信は VM から見えないので、未確認です。
+- (a) の Cache で、名前が見つからない CREATE への応答は p50 0.39 ms と短く、その後、cifs.ko が次の要求を出すまでに約 1 秒（p50 1,003 ms）空きました。この間、ONTAP の CIFS サーバーには要求が送られていません。検出時間の 0〜1 秒の広がり（min 36.7、p50 501、max 1011 ms）は、この間隔に対応します。約 1 秒は、サーバー側の遅延ではなくクライアント側の遅延に出ました。
+- NOT_FOUND のサーバー側の遅延は、Cache（p50 0.39 ms）が Origin（p50 3.56 ms）より短い値でした。VM は Cache（GCNV）と同じ Google Cloud のリージョンにあり、Origin（FSx for ONTAP）は VPN の先にあるので、差の約 3.2 ms は往復時間の差と符合します（2026-12-19 の測定の開始時の ping は 3.2〜5.6 ms。回数は記録していません）。ただし、サーバー側の遅延をネットワークの往復と ONTAP の処理に分けた測定はないので、差のすべてが往復によるとは言えません。0.39 ms は SMB2 の要求から応答までの値で、前の「往復時間」の節の TCP の接続と切断の値とは、測っている区間が違います。
+- Cache で CREATE が成功する要求（書き込み後の初回）のサーバー側の遅延は p50 13.12 ms で、(b) の p95 13.32 ms も同じ水準です。Cache が Origin に問い合わせた時間を含むと推定されますが、Cache と Origin の通信は VM から見えないので、未確認です。
 
 読み取れないことは、約 1 秒の間隔が `actimeo=1` に由来するかどうか（この取得では `actimeo` を変えていません。2026-12-18 は `actimeo=0` などにしても変わりませんでした）、書き手の周期を変えた確認、`closetimeo` など他のオプションです。
 
@@ -635,7 +635,7 @@ Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、
 | ONTAP から作った SVM ピアが、AWS の describe に現れる条件 | 時間 | 観察時間が記録にある 2 条件（約 5 分、2 分 45 秒）では現れませんでした |
 | Origin 側（FSx for ONTAP）の Kerberos、`smbclient` の Kerberos | 時間 | Kerberos は Cache だけを測りました |
 | AD 参加に必要な最小のポートの集合 | 時間 | 15 種類を一括で許可した状態でだけ確認しました |
-| AD 参加後に `smbclient` の server-side latency の合計が増える理由 | 時間 | 確認していません |
+| AD 参加後に `smbclient` のサーバー側の遅延の合計が増える理由 | 時間 | 確認していません |
 | 複数ドメインと信頼関係、AD 参加の SMB での大きな負荷 | 範囲外 | 1 つのドメインで、64 B の測定だけです |
 | GCNV を Origin とする向きでの SMB、並列度、64 B 以外のサイズ、Cache への書き込み自体の時間（Origin への転送を含む） | 時間 | NFS の 64 B で、書き込みの完了後から測り始めた値だけです |
 | Cache 側の FPolicy・監査 | 範囲外 | [Issue #240](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/240) で追跡しています |
