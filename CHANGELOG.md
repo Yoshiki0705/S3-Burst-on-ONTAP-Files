@@ -15,6 +15,29 @@ from what was known.
 
 ### Added
 
+- **The image leak gate reads only the changed images on a pull request.** CI used to OCR every tracked image on each run, about 7.5 minutes for 86 files. A pull request now passes `--base origin/<base>` and reads the images it adds, modifies or renames (deleted images and non-image files are skipped); a pull request that changes no image prints "no changed images" and passes. A push to main still runs `--all`, and the new `image-leak-full-scan.yml` runs it every Monday and on demand, so an image no pull request touches is still read. Tesseract stays installed on every run: the same job's tests need it, and the gate fails rather than skips when it is missing.
+- **An OCR gate over the images under `docs/`** (`make images`, `scripts/check_image_leaks.py`). Console
+  text is pixels, so no text gate here could see a resource ID or an address in a screenshot. The gate
+  reads each image at native size and at 2x with `eng+jpn` and fails on 12-digit numbers, AWS-style
+  IDs, UUIDs, IPv4 addresses outside the documentation ranges, e-mail addresses, Cloud Shell prompts,
+  ARNs with an account and the terms in an optional local deny list; documented placeholders pass. It
+  fails, rather than skips, when tesseract or a way to make the 2x copy is missing. CI runs it with
+  `--all`; `--selftest` proves it fails on a planted image and passes on a placeholder-only one.
+- **Screenshot-based setup procedure for the FlexCache between FSx for ONTAP and Google Cloud NetApp Volumes (Japanese only).** `docs/ja/verification/crosscloud-flexcache-setup-procedure.md` walks through the Google Cloud project, Private Service Access, the ONTAP-mode storage pool, HA VPN and the AWS Site-to-Site VPN, the passphrase, cluster and SVM peers, FlexCache creation, an NFS check, and the teardown order, with 30 masked console screenshots, including the AWS console route for creating the cluster peer. It records one run in one environment and carries no measured values; it links to the verification record for those. Where later runs corrected the procedure (the Private Service Access peering service name, creation times, the SVM peer state delay), each correction is marked in place. Linked from the verification index and from the Related documents of the verification record, in Japanese and English.
+
+- **Google Cloud NetApp Volumes FlexCache verification record extended with the measurements of 2026-12-19 (one run per
+  condition), in Japanese and English.** Authenticated cluster peers through the AWS API, the console
+  and CloudFormation; the RPC breakdown of a cold NFS read on the Cache (9 RPCs, response times
+  totaling p50 18.30 ms); Google Cloud NetApp Volumes as the Origin with FSx for ONTAP as the Cache over NFS (p50 49.5 ms);
+  SMB joined to Active Directory with NTLMv2 and Kerberos; the split of the SMB delay into server-side
+  and client-side latency (the interval of about one second appears in client-side latency); reads of
+  10,000 files of 4 KiB at concurrency 1, 8, and 32, with the pool IOPS cap stated beside every Cache
+  value; and a use-case section. **Stage changes:** the rows for the RPC breakdown, concurrency for
+  small-file reads, `actimeo` for reads, the server-side share of the SMB spread, Active Directory
+  SMB, and the direction with Google Cloud NetApp Volumes as the Origin leave the not-measured table. The row on data lost
+  when a write-back Cache fails is removed because no source states it. Dates of 2026-12-17 are Japan
+  time.
+
 - **AWS Interconnect – multicloud Region pairs refreshed to AWS's list of 2026-12-06, in the Japanese
   and English cross-cloud connectivity pages.** Azure moves from Preview to GA (three pairs: us-east-1,
   eu-central-1, ap-southeast-2; the us-west-1 pair is gone from the list). Google Cloud gains
@@ -184,6 +207,18 @@ from what was known.
 - **This file.**
 
 ### Changed
+
+- **The abbreviation "GCNV" is replaced with the full name "Google Cloud NetApp Volumes" in prose, headings,
+  table cells and captions (Japanese and English).** Google Cloud does not use the abbreviation. File names,
+  URLs, code spans, quoted text and the sentences other repositories cite are unchanged, so no stage or claim moved.
+- **Google Cloud NetApp Volumes FlexCache verification record (Japanese and English): server-side and client-side latency defined
+  precisely, and the lag of the AWS API stated from its start point.** Server-side latency is the time from
+  sending a request to receiving its response, excluding waiting inside the client, so it includes the
+  network round trip; the earlier wording "latency on the ONTAP CIFS server side" wrongly excluded it. The
+  record now says that the capture separates server-side from client-side latency but does not split
+  server-side latency into the round trip and ONTAP processing. The AWS API became available 2 min 28 s to
+  11 min 20 s after the Google Cloud NetApp Volumes side was created (4 min 22 s to 12 min 19 s after the AWS side was created),
+  not "3 to 12 minutes after ONTAP"; the SVM peer became PEERED 1 min 24 s to 4 min 24 s after the accept.
 
 - **The common cost baseline in `finops-s3-vs-s3ap.md` is defined by three values instead of two
   volumes, and patterns A, B and C are replaced by eight patterns, P1 to P8.** A, B and C fixed a

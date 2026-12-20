@@ -21,6 +21,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image leak gate takes the merge base with the pull request's base
+          # branch, and a depth-1 checkout has neither the base branch nor a common ancestor.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -32,6 +35,16 @@ jobs:
       # no commit behind it — and disagrees with whatever developers have locally.
       - name: Install pinned toolchain
         run: pip install -r requirements-dev.txt
+      # The image leak gate and its tests need tesseract with eng and jpn data and ImageMagick for the
+      # 2x copy. The gate fails when any is missing; it never skips. apt packages cannot be pinned
+      # by SHA the way actions are, so the version is printed here for the job log, and the selftest
+      # below is what proves the installed build still reads text.
+      - name: Install OCR tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-jpn imagemagick
+          tesseract --version
+          tesseract --list-langs
 
       # check and format are separate steps because formatting drift otherwise passes locally and
       # only surfaces here, which is exactly the failure this ordering prevents.
@@ -148,6 +161,25 @@ jobs:
           python3 tools/check_diagram_flow.py --selftest >/dev/null
           python3 tools/check_diagram_flow.py
 
+      # Console text is pixels, so no text gate sees it. On a pull request only the images the pull
+      # request adds, modifies or renames are read (`--base`): the full set takes about 7.5 minutes.
+      # A push to main reads every tracked image, so an unchanged old image is still covered on each
+      # merge; image-leak-full-scan.yml repeats that weekly. The base ref reaches the shell through
+      # env, never by interpolating it into the script. With no changed image the step prints
+      # "no changed images" and passes; tesseract is installed above regardless, because the tests
+      # in this job need it and a gate must fail, not skip, when its tool is missing.
+      - name: Check images for readable identifying values
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check_image_leaks.py --selftest
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/check_image_leaks.py --base "origin/$BASE_REF"
+          else
+            python3 scripts/check_image_leaks.py --all
+          fi
       - name: Lint CloudFormation templates
         run: |
           set -euo pipefail

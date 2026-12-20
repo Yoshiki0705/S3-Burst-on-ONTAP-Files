@@ -1,0 +1,41 @@
+name: image-leak-full-scan
+
+# Pull requests read only the images they change, so an image that no pull request touches is read
+# only when main moves. This run reads every tracked image on a schedule as well, which also catches
+# an allowlist entry that no longer matches anything and an OCR build that has stopped reading text.
+# Failing is the report: nothing here files an issue.
+on:
+  schedule:
+    # Mondays, 20:00 UTC. Not near midnight UTC, where GitHub's scheduled-job queue is busiest.
+    - cron: '0 20 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-leak-full-scan
+  cancel-in-progress: false
+
+jobs:
+  all-images:
+    name: every tracked image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # apt packages cannot be pinned by SHA the way actions are; the selftest below is what proves
+      # the installed build still reads text.
+      - name: Install OCR tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-jpn imagemagick
+          tesseract --version
+          tesseract --list-langs
+      - name: Check every tracked image for readable identifying values
+        run: |
+          set -euo pipefail
+          python3 scripts/check_image_leaks.py --selftest
+          python3 scripts/check_image_leaks.py --all
