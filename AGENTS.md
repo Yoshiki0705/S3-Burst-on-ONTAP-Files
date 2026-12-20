@@ -68,7 +68,7 @@ npm install -g markdownlint-cli2         # not pip-installable
 brew install gitleaks                    # not pip-installable
 
 make help    # every target
-make all     # the commit gate: lint i18n switcher audit secrets zizmor links budget en-lang counts test
+make all     # the commit gate: lint i18n switcher audit secrets zizmor links budget en-lang counts images test
 ```
 
 `make all` is the gate. Run it **after the last edit**, not before. Editing one more file after a

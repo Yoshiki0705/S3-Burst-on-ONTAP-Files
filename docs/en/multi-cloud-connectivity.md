@@ -232,13 +232,14 @@ flowchart LR
 
 | Segment | Mechanism | Stage |
 |---|---|---|
-| Google Cloud NetApp Volumes to Google Cloud VPC | GCNV's mount path | Documented by Google Cloud / NetApp |
+| Google Cloud NetApp Volumes to Google Cloud VPC | Google Cloud NetApp Volumes' mount path | Documented by Google Cloud / NetApp |
 | Google Cloud VPC to AWS VPC | AWS Interconnect – multicloud or Partner Cross-Cloud Interconnect for AWS | **GA**. Nine pairs, including Tokyo (ap-northeast-1) and excluding Osaka |
 | AWS VPC to FSx for ONTAP | A volume and an S3 Access Point in the same Region and account | [verified](verification-status.md) |
 | Google Cloud NetApp Volumes to a FlexCache with FSx for ONTAP as cache | — | **unconfirmed**. The dashed edge above |
 
 **The dashed segment does not follow from the solid ones.** Network reachability and presence in the
 supported FlexCache configurations are different claims.
+The combination is still absent from the AWS configuration table. This repository also holds a measurement on real systems of Google Cloud NetApp Volumes (ONTAP-mode) as the cache over HA VPN ([verification record](verification/flexcache-gcnv-data-path.md)).
 
 ## Microsoft Azure
 

@@ -63,3 +63,7 @@ docs/_assets/icons/
 environments/s3files-compare/.s3files-run.env*
 environments/s3files-compare/.bench-net.env*
 environments/s3files-compare/results/
+
+# Private names to look for in screenshots, one per line. Kept out of the repository so the list
+# itself is not a disclosure. Read by scripts/check_image_leaks.py when present.
+scripts/image-leak-terms.local
