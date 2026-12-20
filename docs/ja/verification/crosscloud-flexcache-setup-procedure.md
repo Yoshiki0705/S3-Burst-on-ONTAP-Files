@@ -2,7 +2,7 @@
 
 Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud NetApp Volumes の ONTAP モードを Cache とする FlexCache を、AWS と Google Cloud の間の HA VPN 越しに組むときの、ピアリングと構築の手順です。Google Cloud のプロジェクトの作成から、VPN、クラスタピアと SVM ピア、FlexCache の作成、NFS での確認、撤去までを、画面を見ながら順に追えるようにしました。AWS と Google Cloud をまたぐ FlexCache を、自分の環境で組んでみたい人に向けています。
 
-この文書は手順だけを扱います。Origin への書き込みが Cache で読めるまでの時間、SMB の値の広がり、Active Directory 参加、小さいファイルの読み取りなどの測定値は、[検証記録](flexcache-gcnv-data-path.md)にあります。測定値はここに写していません。FlexCache は、遠隔のボリューム（Origin）のデータを、手元のボリューム（Cache）にキャッシュする ONTAP の機能です。クラスタピアと SVM ピアは、2 つの ONTAP クラスタと 2 つの SVM の間の接続関係です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。
+この文書は手順だけを扱います。Origin への書き込みが Cache で読めるまでの時間、SMB の値の広がり、Active Directory 参加、小さいファイルの読み取りなどの測定値は、[検証記録](flexcache-gcnv-data-path.md)にあります。測定値はここに写していません。FlexCache は、既存のボリューム（Origin）の遠隔キャッシュとなるボリューム（Cache）を作る ONTAP の機能です。Cache が持つのは、実際にアクセスされたデータ（ホットデータ）だけです。Cache にまだないデータは、最初のアクセスで Origin から取得して保存し、2 回目以降の読み取りは Cache が応答します。同じデータを繰り返し読む処理を速くし、WAN の遅延と帯域のコストを減らします。Cache は、別のクラスター、別のリージョン、別のクラウドにも、同じクラスターにも置けます（[ONTAP の FlexCache の説明](https://docs.netapp.com/us-en/ontap/flexcache/index.html)、[FSx for ONTAP の FlexCache の説明](https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/using-flexcache.html)）。クラスタピアと SVM ピアは、2 つの ONTAP クラスタと 2 つの SVM の間の接続関係です。AWS のドキュメントが挙げる FlexCache の対応構成に、この組み合わせは含まれません。
 
 ## 前提と環境
 
@@ -42,9 +42,9 @@ Amazon FSx for NetApp ONTAP（以降 FSx for ONTAP）を Origin、Google Cloud N
 |---|---|---|---|
 | A | プロジェクト、API、プライベート サービス アクセス、ストレージ プール | Google Cloud コンソール | 図 1 〜 5 |
 | B | HA VPN ゲートウェイ、AWS の VPN 接続、ピア VPN ゲートウェイ、トンネル、BGP、範囲の広告 | Google Cloud コンソールと AWS CLI | 図 6 〜 10 |
-| C | LIF の確認、パスフレーズの保存、クラスタピア、SVM ピア | Cloud Shell と AWS API | 図 11 〜 13 |
-| D | FlexCache の作成、NFS のマウントと確認 | Cloud Shell と VM | 図 14 〜 17 |
-| E | 撤去 | 両方 | 図 18 〜 24 |
+| C | LIF の確認、パスフレーズの保存、クラスタピア、SVM ピア | Cloud Shell、AWS API、AWS コンソール | 図 11 〜 16 |
+| D | FlexCache の作成、NFS のマウントと確認 | Cloud Shell と VM | 図 17 〜 20 |
+| E | 撤去 | 両方 | 図 21 〜 30 |
 
 ## 手順 A: Google Cloud の土台
 
@@ -373,6 +373,35 @@ CLI プロキシの `cluster peer create` は、パスフレーズの対話入�
 >
 > 作成経路の比較（API、コンソール、CloudFormation）は、[検証記録の「ピアの作成経路の比較」](flexcache-gcnv-data-path.md#ピアの作成経路の比較)と[「認証ありのクラスタピアの作成」](flexcache-gcnv-data-path.md#認証ありのクラスタピアの作成)にあります。
 
+#### AWS コンソールでクラスタピアを作る経路
+
+AWS 側のクラスタピアは、API の代わりに FSx for ONTAP のコンソールからも作れます。Google Cloud NetApp Volumes 側の作成（上の `POST /api/cluster/peers`）は、どちらの経路でも同じです。次の画面は、2026-12-19 の実施で撮影した日本語表示のコンソールです。
+
+**操作**
+
+1. FSx for ONTAP のコンソールで、「ONTAP」の「クラスターピア」を開き、「クラスターピアを作成」を押します。
+2. 「ローカルファイルシステム」で、Origin 側のファイルシステムを選びます。
+3. 「ピアロケーション」で、「別の AWS アカウントまたはリージョン、またはオンプレミス内」を選びます。
+4. 「ピアクラスターのクラスタ間 IP アドレス」に、Google Cloud NetApp Volumes のインターコネクト LIF の IP アドレスをカンマ区切りで入力します（C-1 で確認した値）。
+5. 「ピアクラスターエイリアス」に、`<peer-cluster-name>` を入力します。この欄の値が、AWS 側のピアクラスター名になります。
+6. 「パスフレーズシークレット ARN」で、C-2 で保存したシークレットを選び、「クラスターピアを作成」を押します。
+
+![FSx for ONTAP の「クラスターピアを作成」画面（日本語表示）。ローカルファイルシステム、ピアロケーション、ピア・ファイルシステム、パスフレーズシークレット ARN の入力欄が空の状態で並ぶ。ピアロケーションの既定は「この AWS アカウントとリージョン内」。右上のアカウント表示は伏せてある](../../_assets/images/crosscloud-flexcache-setup-c3-01-create-form.png)
+*図 13. 「クラスターピアを作成」画面の上半分（日本語表示。2026-12-19 の実施）。ピアロケーションの既定は同じアカウントとリージョン内なので、別のクラスターとピアにするときは「別の AWS アカウントまたはリージョン、またはオンプレミス内」に切り替えます。*
+
+![「クラスターピアを作成」画面の下半分（日本語表示）。ピアクラスターのクラスタ間 IP アドレスとピアクラスターエイリアスの入力値、パスフレーズシークレット ARN の選択欄、「クラスターピアを作成」ボタンが見える。IP アドレスとエイリアスの値は伏せてある](../../_assets/images/crosscloud-flexcache-setup-c3-02-form-filled.png)
+*図 14. 入力済みのフォームの下半分（日本語表示）。入力するのは、ピアロケーション、ピアクラスターのクラスタ間 IP アドレス、エイリアス（任意）、パスフレーズのシークレット ARN の 4 項目です。IP アドレスとエイリアスの値は伏せてあります。*
+
+**確認**
+
+- クラスターピアの詳細画面で、「ライフサイクルの状態」が「作成済み」、「接続ステータス」が `available`、「認証状態」が `ok` になります。
+- 「ピアクラスター名」が、エイリアス欄に入力した値になっています。
+
+![クラスターピアの詳細画面（日本語表示）。ライフサイクルの状態が作成済み、接続ステータスが available、認証状態と使用中の認証が ok、許可された SVM モードが ALL。ID、名前、IP アドレス、UUID、ARN は伏せてある。下部の SVM ピアの一覧は 0 件](../../_assets/images/crosscloud-flexcache-setup-c3-04-detail-available.png)
+*図 15. 作成後のクラスターピアの詳細画面（日本語表示）。接続ステータスが available、認証状態が ok です。ピアクラスター名はエイリアス欄の値で、伏せてあります。*
+
+`available` になるまでの時間は、実施ごとに違いました。AWS の API で 4 分 22 秒と 12 分 19 秒、コンソールで 9 分 37 秒です（各 1 回）。ONTAP 側（Google 側の `cluster peer show`）は、3 回とも Google 側の作成の 8〜12 秒後の確認で Available / ok でした。待ち時間は、AWS 側の状態で見積もります。
+
 ### C-4. SVM ピアの作成と承認
 
 **操作**
@@ -403,7 +432,7 @@ AWS の API の State は、`INITIATED` のまま残ることがあります。O
 
 ![Cloud Shell の vserver peer show の出力。Peer Vserver、State peered、Peering Applications が snapmirror と flexcache、Remote Vserver の列。一部の名前は伏せてある](../../_assets/images/crosscloud-flexcache-setup-29-create-and-accept-svm-peer.png)
 
-*図 13. Google Cloud NetApp Volumes 側で SVM ピアを承認した後の `vserver peer show`（日本語表示のコンソールの下部パネル）。State が peered、アプリケーションが snapmirror と flexcache です。*
+*図 16. Google Cloud NetApp Volumes 側で SVM ピアを承認した後の `vserver peer show`（日本語表示のコンソールの下部パネル）。State が peered、アプリケーションが snapmirror と flexcache です。*
 
 > **この実施と後の観測の差（SVM ピアの State）**: 2026-12-17 の記録では、AWS の API の State が `INITIATED` のまま残る原因と時間を確認していませんでした。2026-12-19 の実施では、承認から ONTAP 側が `peered` になるまで約 6 秒、AWS の API が `PEERED` を返すまで約 13 分 40 秒と約 10 分 54 秒でした（各 1 回、10 秒間隔の確認）。FSx for ONTAP のコンソールでは、作成の後に `PEERED` と表示されました。FSx for ONTAP 側から作った SVM ピアは、どの経路でも Google Cloud NetApp Volumes 側の承認が要りました。
 
@@ -431,7 +460,7 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![Cloud Shell の volume flexcache show の出力。volume が cache02、size が 100GB、origin-vserver と origin-volume、junction-path が /cache02 の 1 行。vserver 名は伏せてある](../../_assets/images/crosscloud-flexcache-setup-30-create-flexcache-volume.png)
 
-*図 14. 作成した Cache の `volume flexcache show`（日本語表示のコンソールの下部パネル）。Origin の SVM とボリュームを指す 1 行が出ています。*
+*図 17. 作成した Cache の `volume flexcache show`（日本語表示のコンソールの下部パネル）。Origin の SVM とボリュームを指す 1 行が出ています。*
 
 > **この実施と後の観測の差（write-back）**: この手順の Cache は、既定の write-around（書き込みを Origin に転送して確定）で動きます。write-back の Cache を作るときは、CLI プロキシでコマンドの先頭に `set -privilege advanced;` と空白 1 つを付け、`-is-writeback-enabled true` を足します（2026-12-18、作成は約 17 秒）。削除するときは、write-back を無効にしてから unmount、offline、delete の順に実行します。要件と測定値は、[検証記録の「write-back の要件と作り方」](flexcache-gcnv-data-path.md#write-back-の要件と作り方)にあります。
 
@@ -462,7 +491,7 @@ AWS 側のセキュリティグループには、ピアリングのために、`
 
 ![VM の端末（Cloud Shell のパネルに表示）。df の出力に /mnt/origin と /mnt/cache が同じサイズ（95G）で並び、ls -l の出力に既存のファイルとディレクトリが出る。デバイス名は伏せてある](../../_assets/images/crosscloud-flexcache-setup-32-mount-origin-and-cache-nfs.png)
 
-*図 15. VM に 2 つの NFS をマウントした状態（日本語表示のコンソールの下部パネル）。同じ容量の 2 つのマウントと、Cache の一覧に Origin 上のファイルが出ています。*
+*図 18. VM に 2 つの NFS をマウントした状態（日本語表示のコンソールの下部パネル）。同じ容量の 2 つのマウントと、Cache の一覧に Origin 上のファイルが出ています。*
 
 ### D-3. NFS での書き込みと読み取りの確認
 
@@ -509,11 +538,11 @@ sudo python3 v.py /mnt/cache /mnt/origin 30   # Cache に書き、Origin で読�
 
 ![端末の出力。v.py を作るコマンドと、Origin から Cache へ 30 回実行した結果。n、timeout、min、p50、max の 1 行と、30 個の測定値の配列が出る](../../_assets/images/crosscloud-flexcache-setup-33-measure-origin-write-cache-read.png)
 
-*図 16. Origin に書いて Cache で読むまでの測定の出力（日本語表示のコンソールの下部パネル）。上半分は v.py を作成して VM へコピーし、実行したコマンドです。*
+*図 19. Origin に書いて Cache で読むまでの測定の出力（日本語表示のコンソールの下部パネル）。上半分は v.py を作成して VM へコピーし、実行したコマンドです。*
 
 ![端末の出力。Cache に書いて Origin で読む 30 回の結果。n、timeout、min、p50、max の 1 行と、30 個の測定値の配列が出る](../../_assets/images/crosscloud-flexcache-setup-34-measure-cache-write-origin-read.png)
 
-*図 17. Cache に書いて Origin で読むまでの測定の出力（日本語表示のコンソールの下部パネル）。*
+*図 20. Cache に書いて Origin で読むまでの測定の出力（日本語表示のコンソールの下部パネル）。*
 
 ## 撤去の順序
 
@@ -551,7 +580,7 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![Cloud Shell の出力。Cache ごとの volume unmount、volume offline、volume flexcache delete の実行と、それぞれの output が空であること、最後の volume flexcache show が「entry doesn't exist」のエラーを返すこと](../../_assets/images/crosscloud-flexcache-setup-36-teardown-delete-flexcache.png)
 
-*図 18. 2 つの Cache を削除し、一覧が空になったことを確認した画面（日本語表示のコンソールの下部パネル）。最後の行の ERROR は、Cache が 0 件のときの応答です。*
+*図 21. 2 つの Cache を削除し、一覧が空になったことを確認した画面（日本語表示のコンソールの下部パネル）。最後の行の ERROR は、Cache が 0 件のときの応答です。*
 
 ### 撤去 2. SVM ピアの選択
 
@@ -568,13 +597,13 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![FSx for ONTAP の「SVM ピア」の一覧（日本語表示）。5 行のうち、ピアクラスター名が付いた SVM ピアの 1 行だけにチェックが入っている。状態は PEERED、アプリケーションは SNAPMIRROR と FLEXCACHE。ID は伏せてある](../../_assets/images/crosscloud-flexcache-setup-37-teardown-select-svm-peer-fsx.png)
 
-*図 19. 削除する SVM ピアを 1 行だけ選んだ状態。この一覧の他のピアは、この手順とは無関係のものです。*
+*図 22. 削除する SVM ピアを 1 行だけ選んだ状態。この一覧の他のピアは、この手順とは無関係のものです。*
 
 ### 撤去 3. 削除の対象 ID の確認と確定
 
 **操作**
 
-1. ダイアログの `svmpeer-` の ID が、手元の記録と一致することを確かめます。
+1. ダイアログの `svmpeer-` の ID が、作業中に控えた ID と一致することを確かめます。
 2. 「削除」を押します。
 
 **確認**
@@ -585,7 +614,7 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![「SVM ピアを完全に削除しますか？この操作は元に戻せません」の確認ダイアログ。対象の ID が 1 件だけ、チェック付きで表示される。ID は伏せてある](../../_assets/images/crosscloud-flexcache-setup-38-teardown-confirm-delete-target-id.png)
 
-*図 20. SVM ピアの削除の確認ダイアログ（日本語表示）。対象が 1 件だけであることを確認してから「削除」を押します。*
+*図 23. SVM ピアの削除の確認ダイアログ（日本語表示）。対象が 1 件だけであることを確認してから「削除」を押します。*
 
 > **この実施と後の観測の差（削除の拒否）**: Cache が残ったまま SVM ピアを削除すると、AWS の API は要求を受理し、非同期に ONTAP のエラー 9896084 で拒否します。SnapMirror の関係が残っている場合は、エラー 9895986（ピア関係が SnapMirror で使用中）で拒否されます。この場合は、送信元側の ONTAP REST で宛先の登録を解除してから、削除をやり直します（`DELETE /api/snapmirror/relationships/<uuid>?source_info_only=true`。関係の情報だけを外し、スナップショットは残ります）。SVM ピアが残ったままクラスタピアを削除すると、BadRequest が同期で返ります。
 
@@ -602,7 +631,13 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![FSx for ONTAP の「クラスターピア」の一覧（日本語表示）。4 行のうち、ピアクラスター名が gcnv2-cluster の行だけにチェックが入っている。ステータスは作成済み。上部に、SVM ピアの削除を示す青い通知バナー](../../_assets/images/crosscloud-flexcache-setup-39-teardown-delete-cluster-peer.png)
 
-*図 21. 削除するクラスタピアを 1 行だけ選んだ状態。上部の通知バナーは、直前の SVM ピアの削除です。*
+*図 24. 削除するクラスタピアを 1 行だけ選んだ状態。上部の通知バナーは、直前の SVM ピアの削除です。*
+
+![クラスターピアの削除の確認ダイアログ（日本語表示）。「以下のクラスターピアを完全に削除しますか？この操作は元に戻せません。」の文言と、チェック付きの対象 1 件、「キャンセル」と「削除」のボタン。対象の ID は伏せてある](../../_assets/images/crosscloud-flexcache-setup-c3-05-delete-confirm.png)
+*図 25. クラスターピアの削除の確認ダイアログ（日本語表示）。対象が 1 件であることを確認してから「削除」を押します。*
+
+![削除後のクラスターピアの一覧（日本語表示）。3 行が残り、ステータスはすべて作成済み。ピアクラスター名以外の列は伏せてある](../../_assets/images/crosscloud-flexcache-setup-c3-07-cluster-peers-after-delete.png)
+*図 26. クラスタピアの削除後の一覧（日本語表示）。対象のピアが消え、他の 3 本が残っています。*
 
 > **認証なしのクラスタピアが残っているとき**: 認証なしのクラスタピアを作るには、`cluster peer policy` の `is-unauthenticated-access-permitted` を true にする必要があります。この設定は、認証なしのクラスタピアが 1 つでも残っている間は、false に戻せません（ONTAP が拒否します）。AWS の API とコンソールには、この設定を変える操作がありません。認証なしのピアを削除してから、FSx for ONTAP 側の ONTAP REST で戻します。
 >
@@ -628,7 +663,10 @@ gcloud netapp storage-pools execute <pool-name> --location=<zone> "volume flexca
 
 ![VPN 接続の一覧と、削除の確認ダイアログ。一覧に 5 本の接続があり、名前が conn-if0 の 1 本が選ばれている。ダイアログに名前、VPN 接続 ID（伏せてある）、状態「利用可能」、「削除」と入力する欄がある](../../_assets/images/crosscloud-flexcache-setup-40-teardown-delete-vpn-connections.png)
 
-*図 22. VPN 接続の削除の確認ダイアログ（日本語表示）。確認の欄に「削除」と入力した状態です。同じ一覧の他の接続は、別の用途のものです。*
+*図 27. VPN 接続の削除の確認ダイアログ（日本語表示）。確認の欄に「削除」と入力した状態です。同じ一覧の他の接続は、別の用途のものです。*
+
+![VPN 接続の一覧（日本語表示）。5 本のうち 2 本の状態が削除済み、3 本が利用可能。名前、VPN ID、仮想プライベートゲートウェイの ID は伏せてある](../../_assets/images/crosscloud-flexcache-setup-c3-08-vpn-connections-after-delete.png)
+*図 28. VPN 接続 2 本の削除後の一覧（日本語表示）。削除した 2 本の状態が「削除済み」で、一覧に残ります。他の 3 本は別の用途で、「利用可能」のままです。*
 
 ### 撤去 6. AWS 側のその他の部品
 
@@ -661,7 +699,7 @@ gcloud netapp storage-pools list --location=<zone>
 
 ![Cloud Shell の出力。gcloud netapp storage-pools delete の実行、Waiting for ... to finish の行、done、続いて storage-pools list が Listed 0 items を返し、最後に POOL_DONE が出る](../../_assets/images/crosscloud-flexcache-setup-42-teardown-delete-storage-pool.png)
 
-*図 23. ストレージ プールの削除が終わり、一覧が 0 件になった画面（日本語表示のコンソールの下部パネル）。POOL_DONE は、コマンドの最後に付けた目印の出力です。*
+*図 29. ストレージ プールの削除が終わり、一覧が 0 件になった画面（日本語表示のコンソールの下部パネル）。POOL_DONE は、コマンドの最後に付けた目印の出力です。*
 
 ### 撤去 8. VPN の部品、シークレット、課金の無効化（Google Cloud）
 
@@ -702,7 +740,7 @@ gcloud billing projects describe <project-id> --format="value(billingEnabled)"
 
 ![「プロジェクトのシャットダウン」のダイアログ。シャットダウンすると課金が 1 日程度表示されること、事前に課金を無効にすること、30 日後に完全に削除されること、オーナーが 30 日以内なら取り消せることが箇条書きで書かれ、プロジェクト ID の入力欄と「キャンセル」「このままシャットダウン」のボタンがある。名前と ID は伏せてある](../../_assets/images/crosscloud-flexcache-setup-45-teardown-shutdown-project.png)
 
-*図 24. プロジェクトのシャットダウンの確認ダイアログ（日本語表示）。プロジェクト ID を入力すると、「このままシャットダウン」が押せます。*
+*図 30. プロジェクトのシャットダウンの確認ダイアログ（日本語表示）。プロジェクト ID を入力すると、「このままシャットダウン」が押せます。*
 
 ## IaC に置き換えるときの対応表
 
@@ -732,7 +770,7 @@ aws_vpn_connection[i] のトンネル 2 本
 
 ## 画面の言語についての注記
 
-スクリーンショットは、撮影したときのコンソールの表示言語のままです。図 1、図 2、図 3 の Google Cloud の画面は英語で、図 4 以降の Google Cloud の画面は日本語です。AWS のコンソールの画面（図 19 から図 22）は日本語です。同じ操作でも、表示言語で項目名が変わります。画面に出る項目名は、本文では日本語表示のものを書き、英語表示の画面には、図の説明に「英語表示」と書きました。
+スクリーンショットは、撮影したときのコンソールの表示言語のままです。図 1、図 2、図 3 の Google Cloud の画面は英語で、図 4 以降の Google Cloud の画面は日本語です。AWS のコンソールの画面（図 13 から図 15、図 22 から図 28）は日本語です。同じ操作でも、表示言語で項目名が変わります。画面に出る項目名は、本文では日本語表示のものを書き、英語表示の画面には、図の説明に「英語表示」と書きました。
 
 Google Cloud の表示言語は、ユーザー設定の「言語とリージョン」で変更できます。AWS のコンソールの言語は、コンソール下部の言語の設定で変更できます。
 
