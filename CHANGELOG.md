@@ -15,6 +15,13 @@ from what was known.
 
 ### Added
 
+- **An OCR gate over the images under `docs/`** (`make images`, `scripts/check_image_leaks.py`). Console
+  text is pixels, so no text gate here could see a resource ID or an address in a screenshot. The gate
+  reads each image at native size and at 2x with `eng+jpn` and fails on 12-digit numbers, AWS-style
+  IDs, UUIDs, IPv4 addresses outside the documentation ranges, e-mail addresses, Cloud Shell prompts,
+  ARNs with an account and the terms in an optional local deny list; documented placeholders pass. It
+  fails, rather than skips, when tesseract or a way to make the 2x copy is missing. CI runs it with
+  `--all`; `--selftest` proves it fails on a planted image and passes on a placeholder-only one.
 - **Screenshot-based setup procedure for the FlexCache between FSx for ONTAP and Google Cloud NetApp Volumes (Japanese only).** `docs/ja/verification/crosscloud-flexcache-setup-procedure.md` walks through the Google Cloud project, Private Service Access, the ONTAP-mode storage pool, HA VPN and the AWS Site-to-Site VPN, the passphrase, cluster and SVM peers, FlexCache creation, an NFS check, and the teardown order, with 30 masked console screenshots, including the AWS console route for creating the cluster peer. It records one run in one environment and carries no measured values; it links to the verification record for those. Where later runs corrected the procedure (the Private Service Access peering service name, creation times, the SVM peer state delay), each correction is marked in place. Linked from the verification index and from the Related documents of the verification record, in Japanese and English.
 
 - **Google Cloud NetApp Volumes FlexCache verification record extended with the measurements of 2026-12-19 (one run per
