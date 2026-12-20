@@ -34,7 +34,9 @@
 |---|---|---|
 | [スループット / IOPS / 並列度の実測](throughput-iops-concurrency.md) | 何が数値を動かすか。**1 台の測定を上限と読むと外れる件**（単独 1,195.27 が、転送サイズと多重度を直すと 1,646.17 まで伸びる）を含む | 検証済み |
 | [指定値・バースト・ベースラインの実測](throughput-capacity-burst-and-baseline.md) | 購入した指定値がそのまま上限なのか、バーストが混ざるのか | 検証済み |
-| [プロトコル別測定の結果](perf-matrix-results.md) | NFS / SMB / EFS を同じ手法で並べた結果。**同じデータを共有するかで読み取り合計が 5.5 倍変わる** | 検証済み |
+| [プロトコル別測定の結果](perf-matrix-results.md) | NFS / SMB / EFS に加え、iSCSI と NVMe/TCP（F-1〜F-8）を同じ手法で並べた結果。**同じデータを共有するかで読み取り合計が 5.5 倍変わる** | 検証済み |
+| [iSCSI の実測](perf-matrix-results.md#f-1-iscsi-の実測) | iSCSI のスループットと IOPS（セッション数 1 / 2 / 16） | 検証済み |
+| [NVMe/TCP の実測](perf-matrix-results.md#f-2-nvmetcp-の実測) | NVMe/TCP のスループットと IOPS。iSCSI と同じセッション数で並べた結果 | 検証済み |
 | [capacity pool の読み取り操作数](fsx-ontap-cpool-read-operations-measured.md) | FSx for ONTAP の S3 Access Points で ALL ボリュームを読んだとき、CloudWatch の `CapacityPoolReadOperations` が 1 回の `GetObject` で何回立つか。**4 MiB で 34.67〜36.73 回（ALL だけ読んだ Single-AZ の 4 バッチ）。操作数が 0 回のバッチが 35 バッチ中 18 バッチ** | 検証済み（2 ファイルシステム、1 日、バッチごとに 1 回）。CloudWatch の操作数。請求との突き合わせは別の日・別のファイルシステムで 1 回行い、請求に約 5,650 件 / 日の基準値があった。GET 1 回あたりの請求件数は未確認 |
 | [階層別の `GetObject` 遅延（VPC 内、Single-AZ と Multi-AZ 第 1 世代）](fsx-ontap-tier-latency-in-vpc-measured.md) | SSD と capacity pool のボリュームを VPC 内の EC2 から交互に読んだときの差。**届いた 4 MiB で ALL が +110.4 ms 遅い（Multi-AZ 優先 AZ、4 バッチ）。届かなかったバッチの差は capacity pool の遅延ではない** | 検証済み（1 日、Single-AZ の届いたバッチは 1 バッチ）。オンプレミスのクライアントは未測定 |
 
@@ -82,7 +84,7 @@
 | [初期サイジングの測定計画](initial-sizing-measurement-plan.md) | 最初に買う指定値を決めるための測定 | 計画（未実施） |
 | [プロトコル別スループットの測定計画](throughput-protocol-matrix-plan.md) | プロトコルを揃えて並べる測定 | 計画 |
 | [S3 Files のファイルシステム性能の測定計画](s3files-throughput-matrix-plan.md) | S3 Files 単体のスループット・IOPS・並列度・台数 | 計画（未実施） |
-| [ブロックプロトコルの測定計画](block-protocol-matrix-plan.md) | iSCSI / NVMe-TCP の測定 | 計画 |
+| [ブロックプロトコルの測定計画](block-protocol-matrix-plan.md) | iSCSI / NVMe-TCP の測定 | 計画と実施記録（F-1〜F-8 は実施済み。結果は上の「プロトコル別測定の結果」） |
 
 ## 未検証の範囲
 
