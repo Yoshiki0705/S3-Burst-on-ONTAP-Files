@@ -324,8 +324,9 @@ finops-write: ## Regenerate the cost tables from the model
 
 # Reads pixels, which no text gate here can. It fails -- it does not skip -- when tesseract, its eng
 # or jpn data, or a way to make a 2x copy is missing, because a skipped OCR check reads as a clean one.
-# Locally it covers the images changed since the merge base (untracked ones included); CI runs
-# `--all`. The selftest runs first: a gate never seen to fail proves nothing.
+# Locally it covers the images changed since the merge base (untracked ones included). CI passes
+# `--base origin/<base>` on a pull request and `--all` on a push to main and weekly. The selftest
+# runs first: a gate never seen to fail proves nothing.
 images: ## OCR changed images under docs/ for readable IDs and IPs (needs tesseract; fails without it)
 	@$(PY) scripts/check_image_leaks.py --selftest >/dev/null
 	@$(PY) scripts/check_image_leaks.py

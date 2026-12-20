@@ -21,6 +21,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history: the image leak gate takes the merge base with the pull request's base
+          # branch, and a depth-1 checkout has neither the base branch nor a common ancestor.
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
@@ -158,13 +161,25 @@ jobs:
           python3 tools/check_diagram_flow.py --selftest >/dev/null
           python3 tools/check_diagram_flow.py
 
-      # Console text is pixels, so no text gate sees it. --all rather than the changed-only default:
-      # a pull request checkout has no merge base to diff against, and the full set is a few minutes.
+      # Console text is pixels, so no text gate sees it. On a pull request only the images the pull
+      # request adds, modifies or renames are read (`--base`): the full set takes about 7.5 minutes.
+      # A push to main reads every tracked image, so an unchanged old image is still covered on each
+      # merge; image-leak-full-scan.yml repeats that weekly. The base ref reaches the shell through
+      # env, never by interpolating it into the script. With no changed image the step prints
+      # "no changed images" and passes; tesseract is installed above regardless, because the tests
+      # in this job need it and a gate must fail, not skip, when its tool is missing.
       - name: Check images for readable identifying values
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           python3 scripts/check_image_leaks.py --selftest
-          python3 scripts/check_image_leaks.py --all
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/check_image_leaks.py --base "origin/$BASE_REF"
+          else
+            python3 scripts/check_image_leaks.py --all
+          fi
       - name: Lint CloudFormation templates
         run: |
           set -euo pipefail

@@ -19,9 +19,17 @@ What it reads
 
 Scope
 -----
-By default only the images added or changed since the merge base with the base branch (committed,
-staged, unstaged, and untracked-but-not-ignored, so a file that is not yet `git add`ed is still
-checked). `--all` scans every tracked image and also fails on stale allowlist entries.
+By default only the images added, modified or renamed since the merge base with the base branch
+(committed, staged, unstaged, and untracked-but-not-ignored, so a file that is not yet `git add`ed
+is still checked). Deleted images are skipped and files that are not images are ignored. With
+nothing to read the gate says "no changed images" and exits 0. The tools are still probed first,
+so a runner without tesseract fails even on a pull request that changes no image: the same job runs
+this gate's own tests, which need the tools, and a gate that passes only while it has nothing to do
+would hide a broken install until the first image arrived. `--all` scans every tracked image and
+also fails on stale allowlist entries.
+
+CI uses `--base origin/<pull request base>` on pull requests and `--all` on pushes to main and on
+the weekly run, so an unchanged old image is still read on every merge.
 
 Tools
 -----
@@ -557,9 +565,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         backend = check_environment()
         if args.selftest:
             return selftest(backend)
+        names = select(args.root, args.all, args.base)
+        if not args.all:
+            base_sha = merge_base(args.root, args.base)
+            print(
+                f"image leak check: base={args.base or 'default'} merge-base={base_sha[:12]}"
+            )
+            if not names:
+                print("image leak check: no changed images; nothing to scan")
+                print("OK: no findings")
+                return EXIT_OK
         allow = load_allowlist(args.allowlist)
         terms = load_terms(args.terms)
-        names = select(args.root, args.all, args.base)
         report = scan(
             ((args.root / n, n) for n in names), backend, terms, args.min_chars
         )
