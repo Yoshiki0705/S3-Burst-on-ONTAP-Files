@@ -17,8 +17,6 @@
 > サービスのメトリクスか ONTAP のカウンタか）を一緒に運んでください。理由と必須項目は
 > [検証状況](../verification-status.md#性能値コスト値の扱い)にあります。
 
-> **読者の動線:** 設計判断への翻訳と、プロトコルや論点をまたいだ結果の所在は、Adoption Playbook の[性能ハブ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/README.md)と[性能実測の所在マップ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/reference/performance-evidence-map.md)にあります。**引用の向きは向こうからこちらで、このページの記述は向こうに依拠していません** — この行は読者の動線で、主張の根拠ではありません。
-
 ## 構成の中心を確かめた記録
 
 | 記録 | 答える問い | 段階 |

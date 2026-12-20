@@ -15,8 +15,6 @@ throughput capacity であり、後者は購入していない弾性です。同
 バケットなので、S3 API で測ったのは「FSx for ONTAP S3 Access Point と Amazon S3 の比較」です。
 ファイル経路はこれとは別の機構なので、別に測りました（後半の節）。
 
-> **読者の動線:** 設計判断への翻訳と、プロトコルや論点をまたいだ結果の所在は、Adoption Playbook の[性能ハブ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/README.md)と[性能実測の所在マップ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/reference/performance-evidence-map.md)にあります。**引用の向きは向こうからこちらで、このページの記述は向こうに依拠していません** — この行は読者の動線で、主張の根拠ではありません。
-
 ## 測定環境
 
 | 項目 | 値 |

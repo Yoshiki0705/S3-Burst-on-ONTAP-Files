@@ -18,8 +18,6 @@ whether those conditions match yours is what decides if the number transfers.
 > **No figure originates here.** Each one lives in a measurement record, linked from its row.
 > **The record is authoritative and this page is an index.** Where they disagree, believe the record.
 
-> **Reader path:** The design reading of these figures, and where results for other protocols and topics are located, are in the Adoption Playbook's [performance hub](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/en/domains/performance/README.md) and [performance evidence map](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/en/reference/performance-evidence-map.md). **Citations run from there to here; nothing on this page relies on them** — the line is a reader path, not a basis for any claim.
-
 ## The kinds of ceiling, and which ones actually bound
 
 **Before comparing two throughput figures, establish which kind of ceiling each one hit.** Put two
