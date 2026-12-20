@@ -8,7 +8,7 @@ PY ?= python3
 .PHONY: help lint markdown python format-python cfn i18n-check switcher-check switcher-write blog-sync blog-links ja-headings sources-export superseded \
         audit audit-drafts secrets pinning zizmor links links-external interconnect-regions budget en-lang xlang counts ontap-version public-range \
         pattern-status iac-security drift external-anchors incoming-probes outgoing-probes shell \
-        citation-coverage \
+        citation-coverage images \
         test all new-pattern commit-subjects \
         diagrams diagrams-check diagram-fonts diagram-flow \
         terraform finops finops-write sg-descriptions \
@@ -322,10 +322,17 @@ finops: ## Verify the generated cost tables match the model
 finops-write: ## Regenerate the cost tables from the model
 	@$(PY) tools/finops_model.py --write
 
+# Reads pixels, which no text gate here can. It fails -- it does not skip -- when tesseract, its eng
+# or jpn data, or a way to make a 2x copy is missing, because a skipped OCR check reads as a clean one.
+# Locally it covers the images changed since the merge base (untracked ones included); CI runs
+# `--all`. The selftest runs first: a gate never seen to fail proves nothing.
+images: ## OCR changed images under docs/ for readable IDs and IPs (needs tesseract; fails without it)
+	@$(PY) scripts/check_image_leaks.py --selftest >/dev/null
+	@$(PY) scripts/check_image_leaks.py
 test: ## Run every discovered test directory, one pytest process each
 	@$(PY) scripts/run_tests.py
 
-all: lint i18n-check switcher-check xlang drift external-anchors incoming-probes outgoing-probes audit ja-headings secrets pinning zizmor links budget en-lang counts ontap-version public-range superseded blog-sync blog-links pattern-status iac-security finops diagram-fonts diagram-flow test commit-subjects ## Commit gate
+all: lint i18n-check switcher-check xlang drift external-anchors incoming-probes outgoing-probes audit ja-headings secrets pinning zizmor links budget en-lang counts ontap-version public-range superseded blog-sync blog-links pattern-status iac-security finops diagram-fonts diagram-flow images test commit-subjects ## Commit gate
 	@echo "All checks passed."
 
 pr-verify: ## Confirm CI passed for the commit a PR currently points at (needs PR=<n>)
