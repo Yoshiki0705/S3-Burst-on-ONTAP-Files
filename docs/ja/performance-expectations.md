@@ -20,6 +20,8 @@
 > **このページに新しい数値はありません。** 出典はすべて実測記録側にあり、リンクを張っています。
 > **記録の側が正で、ここは索引です。** 食い違っていたら記録を信じてください。
 
+> **読者の動線:** 設計判断への翻訳と、プロトコルや論点をまたいだ結果の所在は、Adoption Playbook の[性能ハブ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/README.md)と[性能実測の所在マップ](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/reference/performance-evidence-map.md)にあります。**引用の向きは向こうからこちらで、このページの記述は向こうに依拠していません** — この行は読者の動線で、主張の根拠ではありません。
+
 ## 上限の種別と、実際に効いた順序
 
 **スループットの数値を比べる前に、その数値がどの種類の上限に当たっているかを確かめてください。**
