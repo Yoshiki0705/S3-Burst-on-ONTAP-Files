@@ -219,13 +219,14 @@ flowchart LR
 
 | 区間 | 機構 | 段階 |
 |---|---|---|
-| Google Cloud NetApp Volumes ↔ Google Cloud VPC | GCNV のマウント経路 | Google Cloud / NetApp のドキュメント記載 |
+| Google Cloud NetApp Volumes ↔ Google Cloud VPC | Google Cloud NetApp Volumes のマウント経路 | Google Cloud / NetApp のドキュメント記載 |
 | Google Cloud VPC ↔ AWS VPC | AWS Interconnect – multicloud または Partner Cross-Cloud Interconnect for AWS | **GA**。対応ペアは 9 組で、東京（ap-northeast-1）を含み大阪を含まない |
 | AWS VPC ↔ FSx for ONTAP | 同一リージョン・同一アカウントのボリュームと S3 Access Point | [検証済み](verification-status.md) |
 | Google Cloud NetApp Volumes → FSx for ONTAP を Cache とする FlexCache | — | **未確認**。上の破線 |
 
 **破線の区間は、下の実線がつながっても成立するとは限らない。** ネットワークが到達することと、
 FlexCache の対応構成に載っていることは別である。
+AWS のドキュメントの構成表に載っていないことは今も変わらない。そのうえで、この repo には HA VPN 経由で Google Cloud NetApp Volumes（ONTAP モード）を Cache とする実機の測定記録がある（[検証記録](verification/flexcache-gcnv-data-path.md)）。
 
 ## Microsoft Azure
 
