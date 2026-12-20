@@ -290,6 +290,112 @@ def test_selection_without_a_merge_base_is_an_error(tmp_path: Path) -> None:
         gate.select(repo, False, None)
 
 
+def _pr_repo(tmp_path: Path) -> Path:
+    """A repository shaped like a pull request checkout: `main` is the base, `topic` the head."""
+    repo = tmp_path / "pr"
+    (repo / "docs" / "_assets" / "images").mkdir(parents=True)
+    for name in ("keep.png", "modify.png", "rename-me.png", "delete-me.png"):
+        (repo / "docs" / "_assets" / "images" / name).write_bytes(b"old")
+    (repo / "docs" / "note.md").write_text("n", encoding="utf-8")
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "switch", "-q", "-c", "topic")
+    return repo
+
+
+def test_base_selection_is_added_modified_and_renamed_images_only(
+    tmp_path: Path,
+) -> None:
+    repo = _pr_repo(tmp_path)
+    img = repo / "docs" / "_assets" / "images"
+    (img / "added.png").write_bytes(b"new")
+    (img / "modify.png").write_bytes(b"changed")
+    _git(
+        repo,
+        "mv",
+        "docs/_assets/images/rename-me.png",
+        "docs/_assets/images/renamed.png",
+    )
+    _git(repo, "rm", "-q", "docs/_assets/images/delete-me.png")
+    (repo / "docs" / "note.md").write_text("changed", encoding="utf-8")
+    (repo / "docs" / "doc.pdf").write_bytes(b"x")
+    (repo / "elsewhere.png").write_bytes(b"x")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "pr")
+    assert gate.select(repo, False, "main") == [
+        "docs/_assets/images/added.png",
+        "docs/_assets/images/modify.png",
+        "docs/_assets/images/renamed.png",
+    ]
+    # The full scan is unchanged by the diff: it still lists the untouched image and not the deleted.
+    everything = gate.select(repo, True, None)
+    assert "docs/_assets/images/keep.png" in everything
+    assert "docs/_assets/images/delete-me.png" not in everything
+
+
+def test_base_selection_ignores_a_change_that_is_not_an_image(tmp_path: Path) -> None:
+    repo = _pr_repo(tmp_path)
+    (repo / "docs" / "note.md").write_text("changed", encoding="utf-8")
+    _git(repo, "rm", "-q", "docs/_assets/images/delete-me.png")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "pr")
+    assert gate.select(repo, False, "main") == []
+
+
+def test_base_selection_with_an_unknown_base_is_an_error(tmp_path: Path) -> None:
+    repo = _pr_repo(tmp_path)
+    with pytest.raises(gate.ToolError, match="no merge base"):
+        gate.select(repo, False, "origin/does-not-exist")
+
+
+def test_no_changed_images_passes_quickly_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    repo = _pr_repo(tmp_path)
+    (repo / "docs" / "note.md").write_text("changed", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "pr")
+    monkeypatch.setattr(gate, "check_environment", lambda: "pillow")
+    monkeypatch.setattr(
+        gate, "scan", lambda *a, **k: (_ for _ in ()).throw(AssertionError("scanned"))
+    )
+    assert gate.main(["--base", "main", "--root", str(repo)]) == gate.EXIT_OK
+    out = capsys.readouterr().out
+    assert "no changed images" in out
+    assert "base=main" in out
+
+
+def test_no_changed_images_still_fails_when_the_tools_are_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _pr_repo(tmp_path)
+    monkeypatch.setattr(gate.shutil, "which", lambda name: None)
+    assert gate.main(["--base", "main", "--root", str(repo)]) == gate.EXIT_ERROR
+
+
+def test_a_pull_request_that_adds_a_leaking_image_fails_and_a_clean_one_passes(
+    tmp_path: Path, backend: str
+) -> None:
+    repo = _pr_repo(tmp_path)
+    added = repo / "docs" / "_assets" / "images" / "shot.png"
+    added.write_bytes((FIXTURES / "leaky.png").read_bytes())
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "pr adds a leaking screenshot")
+    script = str(ROOT / "scripts" / "check_image_leaks.py")
+    cmd = ["python3", script, "--base", "main", "--root", str(repo)]
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    assert out.returncode == gate.EXIT_FINDINGS, out.stdout + out.stderr
+    assert "FINDING docs/_assets/images/shot.png" in out.stdout
+    assert "1 file(s) scanned" in out.stdout
+    # The leak is in the diff only: the same command without the PR's commit reads nothing.
+    added.write_bytes((FIXTURES / "clean.png").read_bytes())
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "replace it with a masked one")
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    assert out.returncode == gate.EXIT_OK, out.stdout + out.stderr
+
+
 # --- the OCR path, on real pixels ----------------------------------------------------------------
 
 
@@ -376,12 +482,25 @@ def test_ci_installs_the_ocr_tools_before_it_runs_the_gate() -> None:
     for needed in ("tesseract-ocr-jpn", "imagemagick"):
         assert needed in ci, needed
     install = ci.index("tesseract-ocr-jpn")
-    assert (
-        install
-        < ci.index("check_image_leaks.py --selftest")
-        < ci.index("check_image_leaks.py --all")
-    )
+    assert install < ci.index("check_image_leaks.py --selftest")
     assert install < ci.index("scripts/run_tests.py"), "the tests need tesseract too"
+
+
+def test_ci_scans_only_the_diff_on_pull_requests_and_everything_otherwise() -> None:
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "fetch-depth: 0" in ci, "a shallow checkout has no merge base"
+    assert '--base "origin/$BASE_REF"' in ci
+    assert "--all" in ci
+    assert "github.event.pull_request.base.ref }}" in ci
+
+
+def test_the_weekly_full_scan_reads_everything() -> None:
+    wf = (ROOT / ".github" / "workflows" / "image-leak-full-scan.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "schedule:" in wf and "workflow_dispatch:" in wf
+    assert "check_image_leaks.py --selftest" in wf
+    assert "check_image_leaks.py --all" in wf
 
 
 def test_the_local_terms_file_is_gitignored() -> None:

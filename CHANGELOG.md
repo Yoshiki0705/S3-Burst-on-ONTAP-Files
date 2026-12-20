@@ -15,6 +15,7 @@ from what was known.
 
 ### Added
 
+- **The image leak gate reads only the changed images on a pull request.** CI used to OCR every tracked image on each run, about 7.5 minutes for 86 files. A pull request now passes `--base origin/<base>` and reads the images it adds, modifies or renames (deleted images and non-image files are skipped); a pull request that changes no image prints "no changed images" and passes. A push to main still runs `--all`, and the new `image-leak-full-scan.yml` runs it every Monday and on demand, so an image no pull request touches is still read. Tesseract stays installed on every run: the same job's tests need it, and the gate fails rather than skips when it is missing.
 - **An OCR gate over the images under `docs/`** (`make images`, `scripts/check_image_leaks.py`). Console
   text is pixels, so no text gate here could see a resource ID or an address in a screenshot. The gate
   reads each image at native size and at 2x with `eng+jpn` and fails on 12-digit numbers, AWS-style
