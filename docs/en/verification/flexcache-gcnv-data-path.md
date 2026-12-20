@@ -678,6 +678,7 @@ Not measured. Only the points to check are written.
 |---|---|
 | [When an S3 Access Point write becomes visible on the cache](flexcache-s3ap-visibility.md) | Two FSx for ONTAP file systems, VPC peering, client in the same subnet |
 | [Inheritance record](../../ja/verification/flexcache-security-style-inheritance.md) (Japanese) | Security style inheritance at Cache creation (two FSx for ONTAP file systems) |
+| [Setup procedure with screenshots](../../ja/verification/crosscloud-flexcache-setup-procedure.md) (Japanese) | Building this configuration from creating the Google Cloud project to teardown, with screens |
 | [All directions](cross-protocol-directions.md) | Every write and read direction across S3, NFS, and SMB |
 | [Verification status](../verification-status.md) | The stage of each claim |
 | [Connectivity to other clouds](../multi-cloud-connectivity.md) | The path between AWS and other clouds |

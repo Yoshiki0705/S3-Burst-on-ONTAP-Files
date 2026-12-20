@@ -15,6 +15,8 @@ from what was known.
 
 ### Added
 
+- **Screenshot-based setup procedure for the FlexCache between FSx for ONTAP and Google Cloud NetApp Volumes (Japanese only).** `docs/ja/verification/crosscloud-flexcache-setup-procedure.md` walks through the Google Cloud project, Private Service Access, the ONTAP-mode storage pool, HA VPN and the AWS Site-to-Site VPN, the passphrase, cluster and SVM peers, FlexCache creation, an NFS check, and the teardown order, with 30 masked console screenshots, including the AWS console route for creating the cluster peer. It records one run in one environment and carries no measured values; it links to the verification record for those. Where later runs corrected the procedure (the Private Service Access peering service name, creation times, the SVM peer state delay), each correction is marked in place. Linked from the verification index and from the Related documents of the verification record, in Japanese and English.
+
 - **Google Cloud NetApp Volumes FlexCache verification record extended with the measurements of 2026-12-19 (one run per
   condition), in Japanese and English.** Authenticated cluster peers through the AWS API, the console
   and CloudFormation; the RPC breakdown of a cold NFS read on the Cache (9 RPCs, response times

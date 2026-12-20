@@ -647,6 +647,7 @@ Kerberos の `tshark` の内訳（Cache の NAS 用 LIF への接続）では、
 |---|---|
 | [S3 Access Point の書き込みが Cache で見える時間](flexcache-s3ap-visibility.md) | FSx for ONTAP どうし、VPC ピアリング、同一サブネットのクライアントでの測定 |
 | [継承の検証記録](flexcache-security-style-inheritance.md) | Cache 作成時のセキュリティスタイルの継承（FSx for ONTAP どうし） |
+| [スクリーンショット付きの構築手順](crosscloud-flexcache-setup-procedure.md) | この構成を、Google Cloud のプロジェクトの作成から撤去まで、画面付きで組む手順 |
 | [全方向比較](cross-protocol-directions.md) | S3 / NFS / SMB の書き込みと読み取りの全方向 |
 | [検証状況](../verification-status.md) | 主張ごとの段階 |
 | [他クラウドとの接続経路](../multi-cloud-connectivity.md) | AWS と他クラウドの間の経路 |
