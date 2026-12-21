@@ -586,6 +586,7 @@ MTU の不一致で起きるのは接続失敗ではなく、小さな読み取�
 | [PoC チェックリスト](poc-checklist.md) | 未確認を埋める順序。MTU の確認を含む |
 | [配布側のデプロイ](deployment/onprem-terraform.md) | ピアリングをこのリポジトリが作らない理由と、削除順序 |
 | [用語の整理](reference/glossary/object-access-on-ontap.md) | 「ファイルを S3 で見せる」機構の呼び名と実装元 |
+| [Azure NetApp Files の 3 つの入口と FSx for ONTAP の対応する機能](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/26f9b6e57507eb35887b177683481f6bceda689e/docs/ja/domains/data-utilization/notes/azure-netapp-files-entrances-and-fsx-ontap-equivalents.md)（別リポジトリ、日本語） | ANF の Object REST API、キャッシュボリューム、Blob access points と、S3 Access Points・FlexCache の対応。ドキュメントの記載の整理で、ANF での測定はない |
 
 <!-- lang-switcher:start -->
 🌐 [日本語](multi-cloud-connectivity.md) | [English](../en/multi-cloud-connectivity.md) | [🏠 リポジトリトップ](../../README.md)

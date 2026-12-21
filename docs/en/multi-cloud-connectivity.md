@@ -598,6 +598,7 @@ environment and the procedure stated alongside. Real-environment re-verification
 | [PoC checklist](poc-checklist.md) | The order in which to fill the gaps. Includes the MTU check |
 | [Deploying the serve side](deployment/onprem-terraform.md) | Why this repository does not create the peering, and the deletion order |
 | [Glossary](reference/glossary/object-access-on-ontap.md) | The names of the "read files as objects" mechanisms and who implements them |
+| [The three entrances of Azure NetApp Files and the similar FSx for ONTAP features](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/26f9b6e57507eb35887b177683481f6bceda689e/docs/ja/domains/data-utilization/notes/azure-netapp-files-entrances-and-fsx-ontap-equivalents.md) (another repository, Japanese) | How the ANF object REST API, cache volumes and Blob access points relate to S3 Access Points and FlexCache. A reading of the documentation; nothing was measured on ANF |
 
 <!-- lang-switcher:start -->
 🌐 [日本語](../ja/multi-cloud-connectivity.md) | [English](multi-cloud-connectivity.md) | [🏠 Repository home](README.md)
