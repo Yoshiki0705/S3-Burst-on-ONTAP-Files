@@ -29,6 +29,17 @@ FSx for ONTAP 上で有効化できるかを確認しました。
 
 > **識別情報についての注記**: この測定はアクセスポイントの識別情報を UNIX の root で行っています。アクセスポイント経由の全リクエストがこの 1 つの識別情報で認可されるため、root を指定するとファイル権限による絞り込みが効きません（[実測](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/security-governance/notes/access-point-authorization-layers.md#layer-2--絞り込みを担うファイルシステム側の権限)）。測定条件としてそのまま記録しますが、推奨構成ではありません。書き込みに必要な権限だけを持つ専用ユーザーを使い、用途ごとにアクセスポイントを分けてください（`FileSystemIdentity` は作成後に変更できません）。
 
+### NFS を先に測った理由の 3 点目
+
+読み取り側に NFS を選んだ理由として、2026-08-10 の記事は 3 点を挙げていました。1 点目はクライアントの
+キャッシュを `actimeo=0` で止められること、2 点目は識別情報とセキュリティスタイルを揃えることです。
+3 点目は次のとおりです。
+
+HiL テストベンチ、レンダリングファーム、IoT の解析装置は Linux と NFS の組み合わせが主流です。SMB が
+主な読み取り側になる場合（Windows クライアントの制作端末など）は、Origin のセキュリティスタイルを
+NTFS にする設計判断になります（[最初に決めること](../design-first-decisions.md)）。この「主流」には、
+記事に出典が付いておらず、このリポジトリにも記録がありません。
+
 ## 全 4 方向の測定結果
 
 | # | 方向 | p50 | p90 | p99 | max | n |
@@ -63,6 +74,25 @@ persistent session を使い、接続を再利用しています。
 初回の記録（[同一ボリュームの検証記録](s3ap-nfs-visibility.md)）には、この訂正への参照を
 追加しています。固定的な周期を示唆する記述は、CLI オーバーヘッドの誤認に基づいていたため、
 撤回します。
+
+### NFS クライアントのキャッシュ設定（`actimeo`）と 2 回目以降の読み取り
+
+この文書の測定は `actimeo=0`（クライアントのキャッシュを無効にする）でマウントし、ストレージ側の
+反映速度だけを見ています。2026-08-10 の記事は、`actimeo=0` を本番で使うと読み取りのたびに Origin へ
+問い合わせが飛ぶので性能が落ちること、Linux の既定（`actimeo=60` 相当）では次の値になることを
+書いていました。
+
+| 条件 | p50 |
+|---|---|
+| `actimeo=0`（クライアントのキャッシュ無効） | 7 ms |
+| `actimeo=60`（2 回目以降） | 0.05 ms（カーネルキャッシュにヒット） |
+
+既定では、2 回目以降の読み取りはカーネルのキャッシュにヒットしますが、変更が見えるまで最大 60 秒
+かかります。キャッシュの設定はワークロードに応じて決めます。
+
+- 7 ms は、下の「SMB での追加検証」の NFS の行（p50 7 ms）と同じ値です。
+- **0.05 ms は、2026-08-10 の記事の記述です。このリポジトリに測定の記録はなく**、検証済みの値としては
+  扱いません。
 
 ## ONTAP S3 NAS バケット（FlexCache duality）の検証
 
@@ -170,6 +200,19 @@ flexcache config modify -vserver snapmirror-s3-test -volume duality_fc_s3en -is-
 - NAS バケットは読み取り専用（PutObject 不可）
 - advanced 権限 + S3 ユーザー管理が追加で必要
 - IAM 統合やアクセスポイントポリシーによるガバナンスがない
+
+#### NetApp のドキュメントが書く設定の順序と Origin の種類（2026-12-22 に再読）
+
+次の 2 点は、NetApp の 2 つのページを 2026-12-22 に読み直した記述です。
+
+- [Enable S3 access to NAS FlexCache volumes](https://docs.netapp.com/us-en/ontap/flexcache/enable-flexcache-duality.html)
+  は、バケットを作る前に `-is-s3-enabled` を `true` にする必要があり、あわせて `-is-writeback-enabled`
+  を `false` にするよう書いています。上の確認は、バケットを作ってから `-is-s3-enabled true` だけを
+  設定した順序で、write-back の設定を変えるコマンドは含みません。
+- [FlexCache の対応機能の表](https://docs.netapp.com/us-en/ontap/flexcache/supported-unsupported-features-concept.html)
+  は、Cache 側の ONTAP S3 NAS バケットを、FlexGroup の Origin では ONTAP 9.18.1 以降、FlexVol の
+  Origin では 9.20.1 以降の対応と書いています。上の「FlexVol Origin → FlexCache → NAS バケット作成」の
+  拒否（ONTAP 9.18.1P3D1）は、この版の区分と矛盾しません。
 
 ## 検証環境の状態
 

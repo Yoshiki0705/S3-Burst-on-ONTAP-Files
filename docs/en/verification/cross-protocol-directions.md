@@ -33,6 +33,17 @@ checked whether an ONTAP NAS bucket (FlexCache duality) can be enabled on FSx fo
 
 > **Note on the identity**: this measurement used the UNIX root user as the access point identity. Every request through the access point is authorized as that one identity, so root removes the file-permission layer entirely ([measured](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/en/domains/security-governance/notes/access-point-authorization-layers.md#layer-2--file-system-permissions-are-what-narrow-access)). It is recorded as the condition it was, not as a recommendation. Use a dedicated user holding only the permissions the write path needs, and split access points by purpose (`FileSystemIdentity` cannot be changed after creation).
 
+### The third reason for measuring NFS first
+
+The 2026-08-10 article gave three reasons for choosing NFS on the read side. The first is that the client
+cache can be turned off with `actimeo=0`, and the second is aligning the identity and the security style.
+The third is as follows.
+
+HiL test benches, rendering farms and IoT analysis equipment are predominantly Linux with NFS. When SMB is
+the main read side (for example production workstations running Windows), the design decision becomes
+making the origin's security style NTFS ([Decisions that come first](../design-first-decisions.md)). The article
+gave no source for "predominantly", and this repository holds no record of one.
+
 ## Results for all four directions
 
 | # | Direction | p50 | p90 | p99 | max | n |
@@ -67,6 +78,25 @@ Most of the 873 ms was CLI startup cost, not storage propagation delay.
 A reference to this correction has been added to the first record
 ([same-volume verification record](s3ap-nfs-visibility.md)). The description suggesting a fixed
 interval was based on mistaking CLI overhead for propagation, and is withdrawn.
+
+### NFS client cache setting (`actimeo`) and reads after the first
+
+The measurements in this document mount with `actimeo=0` (client cache disabled), so that only the
+storage-side propagation speed is seen. The 2026-08-10 article said that using `actimeo=0` in production
+sends a query to the origin on every read and lowers performance, and that the Linux default
+(equivalent to `actimeo=60`) gives the following values.
+
+| Condition | p50 |
+|---|---|
+| `actimeo=0` (client cache disabled) | 7 ms |
+| `actimeo=60` (second and later reads) | 0.05 ms (kernel cache hit) |
+
+With the default, the second and later reads hit the kernel cache, but a change can take up to 60 seconds
+to become visible. Choose the cache setting to suit the workload.
+
+- 7 ms is the same value as the NFS row (p50 7 ms) in "Additional verification over SMB" below.
+- **0.05 ms is a statement in the 2026-08-10 article. This repository holds no measurement record for it**,
+  so it is not treated as a verified value.
 
 ## Verifying the ONTAP S3 NAS bucket (FlexCache duality)
 
@@ -176,6 +206,19 @@ Source: [Enable S3 access to NAS FlexCache volumes](https://docs.netapp.com/us-e
 - A NAS bucket is read-only (no `PutObject`)
 - Advanced privilege plus S3 user management is additionally required
 - There is no governance through IAM integration or an access point policy
+
+#### What the NetApp documentation says about the order of settings and the origin type (re-read 2026-12-22)
+
+The following two points come from two NetApp pages, re-read on 2026-12-22.
+
+- [Enable S3 access to NAS FlexCache volumes](https://docs.netapp.com/us-en/ontap/flexcache/enable-flexcache-duality.html)
+  says `-is-s3-enabled` must be set to `true` before the bucket is created, and that
+  `-is-writeback-enabled` must also be set to `false`. The check above set only `-is-s3-enabled true`,
+  after the bucket had been created, and includes no command that changes the write-back setting.
+- [The FlexCache supported-features table](https://docs.netapp.com/us-en/ontap/flexcache/supported-unsupported-features-concept.html)
+  says an ONTAP S3 NAS bucket on the cache is supported from ONTAP 9.18.1 for FlexGroup origins and from
+  9.20.1 for FlexVol origins. The refusal above ("FlexVol origin → FlexCache → NAS bucket creation", ONTAP
+  9.18.1P3D1) does not contradict this split by version.
 
 ## State of the verification environment
 

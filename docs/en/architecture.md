@@ -207,16 +207,20 @@ exist in every industry.
 | Industry | Collect side | Consume side | Reference |
 |---|---|---|---|
 | Automotive (AV/ADAS) | Aggregate driving logs and sensor data into S3 | Replay over NFS on a HiL test bench | [Hybrid Cloud HiL](https://aws.amazon.com/blogs/industries/accelerating-hil-testing-for-av-adas-with-a-hybrid-cloud-approach-aws-and-netapp/) |
-| Semiconductor (EDA) | Stage design job input and output in S3 | Run on a toolchain over NFS | [EDA Scale with FSx for ONTAP](https://aws.amazon.com/cn/blogs/industries/eda-scale-with-fsx-for-netapp-ontap-and-ibm-lsf/) |
-| Media and VFX | Aggregate rendering assets in S3 | Production workstations mount over SMB/NFS | — |
+| Semiconductor (EDA) | Stage design job input and output in S3 | Run on a toolchain over NFS (Synopsys, Cadence) | [EDA Scale with FSx for ONTAP](https://aws.amazon.com/cn/blogs/industries/eda-scale-with-fsx-for-netapp-ontap-and-ibm-lsf/) |
+| Media and VFX | Aggregate rendering assets in S3 | Production workstations mount over SMB/NFS | [FlexCache: distributed product development](https://www.netapp.com/data-storage/what-is-flex-cache/) |
 | Oil and gas | Upload seismic survey data to S3 | Mount over NFS on interpretation workstations | [VDI for Subsurface O&G](https://docs.aws.amazon.com/solutions/deploying-vdi-for-subsurface-oil-and-gas-on-aws/index.html) |
-| Life sciences | Store genome sequencer output in S3 | HPC processes it over NFS | — |
-| Manufacturing and quality inspection | Collect inspection camera images in S3 | Line terminals read over NFS | — |
+| Life sciences | Store genome sequencer output in S3 | HPC processes it over NFS | A fixed pipeline: sequencer → S3 → NFS |
+| Manufacturing and quality inspection | Collect inspection camera images in S3 | Line terminals read over NFS | The flow image → judgment → archive |
 | Remote work | Update central data through S3 | Remote WorkSpaces access it with FlexCache | [FlexCache in WorkSpaces](https://community.netapp.com/t5/Tech-ONTAP-Blogs/Accelerating-Remote-Work-Harnessing-FlexCache-in-AWS-WorkSpaces-for-Data/ba-p/451852) |
-| IoT and edge | Stream sensor data to S3 | On-site analysis equipment reads over NFS | — |
+| IoT and edge | Stream sensor data to S3 | On-site analysis equipment reads over NFS | On-site gateway → cloud → on-site |
 
 The structure they share: few write sites (often one), many read sites. Writes are bursty, and reads
 take only the range that is needed.
+
+The EDA tool names, the media and VFX reference link, and the one-line examples for life sciences,
+manufacturing and IoT come from the table in the 2026-08-10 article. These statements have no measurement
+in this configuration and no public source for the industry's tendencies.
 
 ### Mapping to HiL testing (detail)
 
