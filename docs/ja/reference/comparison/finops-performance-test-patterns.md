@@ -22,6 +22,11 @@ FinOps の観点でこの文書が答えるのは 3 つだけである。**ど�
 | c5n.9xlarge（Linux / Windows） | $2.448 / 時 | 起動中のみ |
 | c5n.2xlarge（Linux） | $0.544 / 時 | 起動中のみ |
 | AWS Managed Microsoft AD Standard | **$0.073 / DC-時**（DC 2 台で $0.146 / 時） | 時間課金。**停止という状態が無い** |
+
+**2026-12-22 に再取得した行。** FSx for ONTAP スループットキャパシティ 第二世代（Single-AZ_2N-2、
+使用タイプ `APN1-ThroughputCapacity.SAZ_2N2`）は $2.013 / MBps-月で、2026-09-04 の値と同じ。API が返した
+有効日は 2026-12-01。ほかの行は再取得していない。
+
 | AWS Managed Microsoft AD Enterprise | $0.2225 / DC-時 | 同上。**SMB のスループットには効かない** |
 
 > **第二世代のスループットキャパシティは第一世代の 2.22 倍の単価**である。同じ MBps を買うなら

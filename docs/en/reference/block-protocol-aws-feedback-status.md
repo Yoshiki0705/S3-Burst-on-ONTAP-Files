@@ -23,6 +23,18 @@ What's recorded here is content, category, and status.
 | Part 2 | Second-generation sustained writes exceed the published value that should apply to the provisioned value, at both points measured | Gap between published value and measurement | Confirmed that the "up to a third" figure is a sizing indicator, not a hard limit, since writes use bandwidth twice over (active server plus standby sync) and burst capacity can exceed it. For sizing, the original rule of thumb applies: provision three times the required write throughput |
 | Part 2 | ap-northeast-1's NVMe read cache capacity is missing from the table, and the management page is written scoped to second-generation only | Missing content (two places) | No documentation change is planned. Enumerating every corner case was judged impractical; `system node external-cache show` was pointed to for individual checks |
 
+**Note of 2026-12-22 (the two Part 2 rows above).** The official performance specification page was
+read again on the same day. The "State" column of the table is the record of 2026-09-22 and was not
+rewritten.
+
+- Row 1: the maximum write throughput of second-generation Single-AZ reads as 2,048 MBps per HA
+  pair. A sentence that matches "a maximum of one third" was not found on the page. Whether the
+  guidance to size at one third of the provisioned value still holds has not been checked.
+- Row 2: the "other regions" first-generation 2048 MBps row reads as an NVMe cache of 3,600 GB. The
+  point that ap-northeast-1's table has no capacity does not apply to the current page.
+- The values read, the URL and the read date are in the [measurement record, section dated 2026-12-22](../../ja/verification/throughput-capacity-burst-and-baseline.md) (Japanese).
+  Whether the page changed as a result of the filing has not been checked.
+
 ## Not filed (3 items)
 
 | Article | Finding | Why not filed |

@@ -23,8 +23,9 @@ service, and the same MB/s means something different depending on which one it i
 > Because **the right move is the opposite depending on which ceiling you hit**, **split the two
 > client-side ceilings from the two file-system-side ceilings first**
 > ([triaging a measured throughput figure](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/reference/decision-trees/measured-throughput-triage.md#結論)
-> (Japanese)). This section enumerates the kinds of ceiling; it does not carry the triage decision
-> tree.
+> (Japanese)). This section enumerates the kinds of ceiling. The decision tree is there; what is
+> here is only a three-step procedure limited to three paths ("Telling the three paths apart when
+> throughput stalls", below).
 
 | Service | What the ceiling is | How to raise it |
 |---|---|---|
@@ -222,6 +223,11 @@ What's published differs by tier for ap-northeast-1 (first-generation Single-AZ)
 | In-memory | **256 GB** | The performance spec's "other regions" table |
 | NVMe read cache | **Not listed** | No column in that table. The four regions that have a column show 1,900 GB at the same 2048 MBps |
 
+> **Values re-read on 2026-12-22.** The "other regions" row for 2048 MBps lists an NVMe cache of
+> 3,600 GB (3,800 GB in the four-region table). The "Not listed" and "1,900 GB" in the table above
+> are the reading at measurement time (2026-09). Source and date are in the
+> [measurement record, section dated 2026-12-22](../../ja/verification/throughput-capacity-burst-and-baseline.md) (Japanese).
+
 The NVMe side only has its conditions in a separate section. **Attached to Single-AZ 1 created on
 or after 2022-11-28 with a provisioned throughput capacity of 2 GBps or more.** On the actual
 system, confirmable via `system node external-cache`.
@@ -246,6 +252,11 @@ provisioned value doesn't move it.
 | How writes work | The fixed value above | The full provisioned read value; writes run at roughly 1/3 |
 
 Source: [Performance](https://docs.aws.amazon.com/fsx/latest/ONTAPGuide/performance.html).
+
+> **Values re-read on 2026-12-22.** The maximum write throughput of second-generation Single-AZ is
+> **2,048 MBps** per HA pair (6,144 MBps for reads). The 1,024 and "roughly 1/3" above are the
+> 2026-09 reading; the current page has no sentence that states the one-third general rule. See the
+> [measurement record, section dated 2026-12-22](../../ja/verification/throughput-capacity-burst-and-baseline.md) (Japanese).
 
 > **This verification is done on first generation.** Chosen for general cost fit.
 > **But on first generation, 750 MBps of writes is the ceiling, and no amount of raising the
@@ -360,6 +371,37 @@ requires a reachable controller.
 - **Measuring as a member of `Domain Admins` bypasses part of the permission evaluation.** If a
   representative figure is needed, measure as a non-privileged account.
 - **Record the volume's security style.** It changes which permission model is consulted.
+
+## Telling the three paths apart when throughput stalls
+
+**When a measurement stalls, three steps separate the S3 API path through FSx for ONTAP S3 Access
+Points, Amazon S3, and Amazon S3 Files.** This restates the decision flow of a published article;
+the measurement of each path is in the
+[throughput, IOPS and concurrency record](../../ja/verification/throughput-iops-concurrency.md) (Japanese). The
+first table under "Three tables to read first" lists the kinds of ceiling; this is the order in which
+to separate them.
+
+1. Add clients. Does the total grow?
+   - **No** → the throughput capacity provisioned on the file system is the ceiling (the S3 API path of this configuration)
+   - **Yes** → go to step 2
+2. Is the per-client value close to the client's network bandwidth?
+   - **Close** → the client's network bandwidth is the ceiling (Amazon S3)
+   - **Not close** → go to step 3
+3. Is the CPU of the process on the client high?
+   - **High** → the CPU of the proxy process on the client (`efs-proxy`) is the ceiling (Amazon S3 Files)
+   - **Not high** → a cause outside these three. Separate it individually
+
+| Ceiling reached | What to change |
+|---|---|
+| Throughput capacity provisioned on the file system (S3 API path) | Raise the provisioned value |
+| Client network bandwidth (Amazon S3) | Add clients |
+| CPU of the proxy process on the client (Amazon S3 Files) | Use a larger client |
+
+**A value measured from one client cannot decide the kind of ceiling.** Deciding needs either more
+clients, or one client with the transfer size and concurrency fixed and the conditions varied.
+The "provisioned value is the ceiling" in step 1 is limited to the S3 API path. On the file path of
+the same file system (NFS and SMB), reads exceeded the provisioned 6,144 MBps, because reads served
+from cache do not go through the disk.
 
 ## Choosing a measurement tool, and boundaries not to mix
 
