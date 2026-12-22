@@ -87,6 +87,20 @@ overlapping regions**. Settle that before counting clients.
 | Second-generation 6,144 (NFS) | **2,063 / 2,097 MB/s** | **2.05x** the 1,024 in the exception table | None observed, at 900 s and at 1,800 s |
 | Second-generation 6,144 (SMB) | **1,488.03 MB/s** | — | None observed, but 12.4% below the 1,698.42 of a 300 s window. **The 12.4% gap against the 300 s window's 1,698.42 does not reproduce** (re-measured 2026-09-20: the long window came out 4.0% higher, so the original pair reads as a one-off; the long run stopped at about 480 s, so there is no 900 s point) |
 
+> **Note of 2026-12-22 (the 2.60x and 2.05x readings).** The "Against the published figure" column
+> above uses the 2026-09 reading of the page (the 512 of the general rule and the 1,024 of the
+> exception table) as its base. The page read on 2026-12-22 gives the maximum write throughput of
+> second-generation Single-AZ as 2,048 MBps per HA pair. The measured 1,333, 2,063 and 2,097 MB/s are
+> unchanged; 2,063 and 2,097 are at the same level as the current maximum. **The 2.60x and 2.05x do
+> not apply to the current page.** The rows stay as history. The second-generation price of $2.013
+> per MBps-month (ap-northeast-1) was read again through the Price List API on 2026-12-22 and is the same. Source and read date are in the
+> [measurement record, section dated 2026-12-22](../ja/verification/throughput-capacity-burst-and-baseline.md) (Japanese).
+
+**Why the client-count test and the sustained write ran on a separate second-generation file
+system.** The published article said the first-generation environment is shared, and changing its
+provisioned value would affect other measurements. This is the article's statement at the time; no
+record is kept.
+
 **The design consequence is over-provisioning, not under.** Working backwards from the published
 figure buys more throughput capacity than the measurement needs (second-generation capacity is
 $2.013 per MBps-month, ap-northeast-1, retrieved 2026-09-04). **The discrepancy has been filed with
