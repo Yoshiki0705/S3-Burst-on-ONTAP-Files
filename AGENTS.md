@@ -241,8 +241,6 @@ release the cache, then the SVM peer, then the cluster peer.
 
 ## Self-review (four axes)
 
-Automated checks catch syntax. These catch design-level problems.
-
 1. **Gaps** — anything in scope still missing? Doc added but not linked from the hub? Structure
    changed in Japanese only?
 2. **Oddities** — leftover placeholder text, headings that no longer match the body, half-applied
@@ -254,8 +252,7 @@ Automated checks catch syntax. These catch design-level problems.
 ## Do not
 
 - Move `solutions/flexcache/` out of the sibling repository
-  `FSx-for-ONTAP-S3AccessPoints-Serverless-Patterns`. Its README, its stale-claim tests and its
-  `pattern-test-dirs.txt` all count that directory; a move breaks `make drift` and `make test`.
+  `FSx-for-ONTAP-S3AccessPoints-Serverless-Patterns`. A move breaks `make drift` and `make test`, which count that directory.
 - Copy an asset without recording where it came from and how it diverged.
 - Let this file grow to the budget — move a task-conditional section to `docs/` and leave a pointer.
 - Put the body of any knowledge in `.kiro/`. It is not published. Steering holds the load condition
@@ -279,9 +276,10 @@ Automated checks catch syntax. These catch design-level problems.
 | [docs/ja/deployment/aws-cloudformation.md](docs/ja/deployment/aws-cloudformation.md) | Deploying the collect side, and the teardown order |
 | [docs/ja/deployment/onprem-terraform.md](docs/ja/deployment/onprem-terraform.md) | Deploying the serve side, and why peering is not created for you |
 | [docs/ja/reference/glossary/object-access-on-ontap.md](docs/ja/reference/glossary/object-access-on-ontap.md) | The mechanisms named "S3 over files", and which inferences do not hold |
-| [docs/ja/reference/comparison/alternatives.md](docs/ja/reference/comparison/alternatives.md) | Every option's suited and unsuited conditions, this one included — EFS, block protocols (iSCSI / NVMe/TCP) and S3 Files all have their own row and cost table |
+| [docs/ja/reference/comparison/alternatives.md](docs/ja/reference/comparison/alternatives.md) | Every option's suited and unsuited conditions, this one included (EFS, block protocols, S3 Files) |
 | [docs/ja/reference/decision-trees/choosing-this-architecture.md](docs/ja/reference/decision-trees/choosing-this-architecture.md) | Whether to adopt this architecture |
 | [docs/ja/reference/limits/s3-access-point.md](docs/ja/reference/limits/s3-access-point.md) | Limits with source and stage |
+| [docs/agent/primary-sources.md](docs/agent/primary-sources.md) | The AWS Quotas and Performance pages, read before stating a spec or limit |
 | [docs/agent/pending-decisions.md](docs/agent/pending-decisions.md) | Restructuring deferred, and the condition that ends the deferral |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Authoring conventions and the review gate |
 
