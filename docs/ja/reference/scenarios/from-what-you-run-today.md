@@ -76,6 +76,25 @@ ONTAP 9.17.1 以降が収集層に必要で、FlexCache の作成にはクラス
 - **ONTAP の運用経験がない。** FlexCache とピアリングは AWS API では扱えず、
   **ONTAP 側の管理面を触ることになります**
 
+### EFS のまま AI と分析のサービスでデータを使う手段
+
+Amazon EFS には、FSx for ONTAP の S3 Access Points のように、ファイルシステムのファイルを S3 API で読み書きさせる機能がありません
+（2026-12-28 に、EFS のユーザーガイド、Amazon Bedrock Knowledge Bases のデータソースの一覧、AWS の What's New を探した範囲）。
+EFS の「アクセスポイント」は NFS でマウントするときの入口で、S3 API の入口ではありません。
+
+取れる手段は次の 4 つです。どれにも利点と代償があります。
+
+| 手段 | できること | 代償 |
+|---|---|---|
+| EFS をマウントできるサービスから読む | AWS Lambda、Amazon ECS、Amazon EKS、Amazon SageMaker の学習ジョブ（[`FileSystemDataSource`](https://docs.aws.amazon.com/sagemaker/latest/APIReference/API_FileSystemDataSource.html)）、Amazon Bedrock AgentCore Runtime（[EFS のアクセスポイントを指定してマウントする](https://aws.amazon.com/about-aws/whats-new/2026/05/amazon-bedrock-agentcore-runtime/)）から、データをコピーせずに読める | S3 を入口にするサービス（Amazon Athena、Amazon Bedrock Knowledge Bases の S3 データソースなど）からは読めない |
+| AWS DataSync で S3 バケットへコピーする（[手順](https://repost.aws/knowledge-center/datasync-transfer-efs-s3)） | コピー先のバケットを、S3 を入口にするサービスから読める | データが 2 か所になる。コピー先の保管料、DataSync の料金、反映までの遅れ、権限を 2 か所で管理する手間がかかる |
+| データの正本を S3 に移し、ファイルとしては Amazon S3 Files で使う（[S3 Files](https://aws.amazon.com/about-aws/whats-new/2026/04/amazon-s3-files/)は EFS の技術で作られ、S3 のバケットをファイルシステムとしてマウントする） | 同じデータを S3 API とファイルの両方で使える | データの移行が要る。ファイルとして書いた内容が S3 に反映されるまでの時間がかかる。S3 Files の課金が加わる |
+| Amazon Bedrock Knowledge Bases のカスタムコネクターで取り込む（[データソースの一覧](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html)に Custom connector がある） | EFS 上のファイルを、EFS に置いたまま Knowledge Bases に取り込める | 取り込みの処理を自分で作り、ファイルの更新を追う必要がある |
+
+データを 2 か所に置かずに、NFS と S3 API の両方で同じファイルを使いたい場合は、この節の上の表（Origin に S3 Access Points を付ける）が選択肢になります。
+その場合は、データの移行と、FSx for ONTAP の最小構成の費用がかかります。
+どれを選ぶかは、S3 API で読むサービスの数、コピーの反映の遅れを許せるか、データを移せるかで決まります。
+
 ## 3. S3 を正本にしたパイプラインがある構成
 
 収集も処理も S3 中心で、**ファイルとして読みたい要求が後から出てきた**構成です。
