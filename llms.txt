@@ -138,6 +138,10 @@ destination owns them, and a copy in this file would not follow when a stage cha
   ([English](docs/en/verification-status.md#current-state)) and the note in
   [the throughput measurement record](docs/ja/verification/throughput-iops-concurrency.md#rsizewsize-が-65536-で止まることの確認)
   (Japanese only).
+- How a first read from one Windows client compares across SMB, FSx for ONTAP S3 Access Points and
+  S3 Standard at 8 KiB, 64 KiB and 1 MiB (this repository's throughput record is Linux-only and has
+  no SMB):
+  [Playbook note](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/notes/smb-s3-access-points-and-s3-standard-first-read-from-one-windows-client.md) (Japanese only).
 - How this architecture behaves with a very high file count — metadata operations, directory
   listing, FlexCache replication cost:
   [Issue #235](https://github.com/Yoshiki0705/S3-Burst-on-ONTAP-Files/issues/235), which tracks it.

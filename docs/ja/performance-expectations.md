@@ -133,6 +133,8 @@
 
 **3 つとも別の場所で頭打ちになります。** 上限の値より、何がボトルネックかのほうが設計に効きます。
 
+SMB と並べた Windows からの読み取りは、[Playbook の記録](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/notes/smb-s3-access-points-and-s3-standard-first-read-from-one-windows-client.md)（日本語）にあります。この節の値は Linux からの測定で、SMB を含みません。
+
 ## 移植できない値
 
 **次の数値は、条件を変えると当てはまりません。引用するなら条件ごと引いてください。**

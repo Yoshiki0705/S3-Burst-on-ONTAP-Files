@@ -38,6 +38,7 @@
 | [iSCSI の実測](perf-matrix-results.md#f-1-iscsi-の実測) | iSCSI のスループットと IOPS（セッション数 1 / 2 / 16） | 検証済み |
 | [NVMe/TCP の実測](perf-matrix-results.md#f-2-nvmetcp-の実測) | NVMe/TCP のスループットと IOPS。iSCSI と同じセッション数で並べた結果 | 検証済み |
 | [capacity pool の読み取り操作数](fsx-ontap-cpool-read-operations-measured.md) | FSx for ONTAP の S3 Access Points で ALL ボリュームを読んだとき、CloudWatch の `CapacityPoolReadOperations` が 1 回の `GetObject` で何回立つか。**4 MiB で 34.67〜36.73 回（ALL だけ読んだ Single-AZ の 4 バッチ）。操作数が 0 回のバッチが 35 バッチ中 18 バッチ** | 検証済み（2 ファイルシステム、1 日、バッチごとに 1 回）。CloudWatch の操作数。請求との突き合わせは別の日・別のファイルシステムで 1 回行い、請求に約 5,650 件 / 日の基準値があった。GET 1 回あたりの請求件数は未確認 |
+| [Windows の 1 台から SMB・S3 Access Points・S3 標準を読んだ記録（Playbook）](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/notes/smb-s3-access-points-and-s3-standard-first-read-from-one-windows-client.md) | S3 Access Points と SMB の読み取りを Windows から並べた記録。同じクライアント・同じファイル・同じ日で、8 KiB・64 KiB・1 MiB を測っている。この Spoke の記録は Linux のみで SMB を含まない | Playbook 側の記録（参照） |
 | [階層別の `GetObject` 遅延（VPC 内、Single-AZ と Multi-AZ 第 1 世代）](fsx-ontap-tier-latency-in-vpc-measured.md) | SSD と capacity pool のボリュームを VPC 内の EC2 から交互に読んだときの差。**届いた 4 MiB で ALL が +110.4 ms 遅い（Multi-AZ 優先 AZ、4 バッチ）。届かなかったバッチの差は capacity pool の遅延ではない** | 検証済み（1 日、Single-AZ の届いたバッチは 1 バッチ）。オンプレミスのクライアントは未測定 |
 
 **1 台で測った数字を上限として引用しないでください。** 同じファイルシステムで、8 スレッド・

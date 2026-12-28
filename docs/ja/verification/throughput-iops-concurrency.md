@@ -2023,3 +2023,4 @@ CloudFormation が管理しないので、**手で消さないと残ります。
 - [S3 Access Point の上限](../reference/limits/s3-access-point.md)
 - [性能の語の日英対訳](../reference/glossary/performance-terms-ja-en.md) — 上限の種別を訳し分けるための表
 - [主張の段階](../verification-status.md)
+- [Windows の 1 台から SMB・S3 Access Points・S3 標準を同じサイズで読んだ記録（Playbook、日本語）](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/notes/smb-s3-access-points-and-s3-standard-first-read-from-one-windows-client.md) — この記録は Linux 1 台の測定で SMB を含まない。同じ日・同じクライアント・同じファイルで、8 KiB・64 KiB・1 MiB を並べた値はこちら
