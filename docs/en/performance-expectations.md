@@ -131,6 +131,8 @@ AWS; the record will be updated when there is an answer.**
 **Three paths, three different places.** Which resource is the bottleneck matters more to a design
 than the value of the ceiling.
 
+Reads from Windows, with SMB alongside the other paths, are in [a Playbook record](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/main/docs/ja/domains/performance/notes/smb-s3-access-points-and-s3-standard-first-read-from-one-windows-client.md) (Japanese). The values in this section were measured from Linux and do not include SMB.
+
 ## Figures that do not transfer
 
 | Figure | Why it does not transfer |
