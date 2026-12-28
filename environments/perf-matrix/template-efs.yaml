@@ -21,7 +21,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 # Cost, at ap-northeast-1 On-Demand prices read from the Price List API on 2026-09-04:
 #   - Provisioned throughput: $7.20 per MBps-month. At 3,072 MiBps that is $22,118/month,
 #     about **$9/hour** at the 1,024 MiBps account limit, and it cannot be stopped without deleting it.
-#   - Elastic throughput: no reserved charge; $0.07 per GB read or written. A 512 GB read costs $36.
+#   - Elastic throughput: no reserved charge; $0.04 per GB read and $0.07 per GB written. A 512 GB read costs about $20.
 #   - Standard storage: $0.36 per GB-month.
 # Deleting the file system stops the throughput charge. Stopping the clients does not.
 #
@@ -63,7 +63,7 @@ Parameters:
     AllowedValues: [provisioned, elastic, bursting]
     Description: >-
       provisioned reserves a rate and bills for it hourly; in ap-northeast-1 it caps at 3 GiBps read.
-      elastic reserves nothing, bills $0.07 per GB accessed, and caps at 60 GiBps read. bursting is
+      elastic reserves nothing, bills $0.04 per GB read and $0.07 per GB written, and caps at 60 GiBps read. bursting is
       included for completeness and caps at 3 GiBps.
   ProvisionedThroughputInMibps:
     Type: Number
@@ -160,5 +160,5 @@ Outputs:
     Value: !If
       - IsProvisioned
       - !Sub "provisioned ${ProvisionedThroughputInMibps} MiBps: about $${ProvisionedThroughputInMibps} x 7.20 / 730 per hour"
-      - "elastic or bursting: no reserved throughput charge; elastic bills $0.07 per GB accessed"
+      - "elastic or bursting: no reserved throughput charge; elastic bills $0.04 per GB read and $0.07 per GB written"
     Description: A reminder that the throughput charge continues while the file system exists.
