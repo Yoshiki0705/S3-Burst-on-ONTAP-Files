@@ -253,6 +253,8 @@ AWS 側の API だけを見るテアダウンでは詰まる。recovery queue �
 API にも出ない。**成功レスポンスは成功の証拠ではない。** `DELETING` が返っても、数十秒後の状態で
 判定する。
 
+> 出典と手順: Hub の[クローンを消しても親を消せない期間](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/432cbd5382c5418e7cf18a1ad27b0716b77518c8/docs/ja/domains/data-protection/notes/flexclone-creation-routes-and-workloads.md#クローンを消しても親を消せない期間)に、AWS と NetApp のドキュメントの該当箇所（回復キューに 12 時間以上残ること、`volume recovery-queue purge`）と、FSx for ONTAP での確認と解消の手順があります。
+
 ### テアダウン: アクセスポイントを外してもボリュームが消えない
 
 これは別の測定（2026-08-28）で当たった。**アクセスポイントを取り付けたボリュームは、

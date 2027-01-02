@@ -263,6 +263,8 @@ A teardown that watches only the AWS-side API gets stuck. The recovery queue app
 console nor the FSx for ONTAP API. **A success response is not evidence of success:** `DELETING` came
 back both times, so judge by the state a few tens of seconds later.
 
+> Sources and steps: the Hub section [The period when deleting a clone does not yet let you delete the parent](https://github.com/Yoshiki0705/FSx-for-ONTAP-Adoption-Playbook/blob/432cbd5382c5418e7cf18a1ad27b0716b77518c8/docs/en/domains/data-protection/notes/flexclone-creation-routes-and-workloads.md#the-period-when-deleting-a-clone-does-not-yet-let-you-delete-the-parent) has the AWS and NetApp documentation (the recovery queue keeps a deleted volume for at least 12 hours; `volume recovery-queue purge`) and the steps to check and clear it on FSx for ONTAP.
+
 ### Teardown: detaching the access point does not free the volume
 
 This came out of a separate measurement (2026-08-28). **A volume that has carried an access point
